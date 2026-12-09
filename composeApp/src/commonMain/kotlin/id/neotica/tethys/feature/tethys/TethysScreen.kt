@@ -1,18 +1,32 @@
 package id.neotica.tethys.feature.tethys
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.asPaddingValues
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.navigationBars
+import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
+import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
@@ -23,35 +37,101 @@ import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.neotica.tethys.ui.LocalFullscreenController
 import id.neotica.tethys.ui.screen.characters.Bubble
+import id.neotica.tethys.ui.screen.characters.DirtSurface
+import id.neotica.tethys.ui.screen.characters.Egg
+import id.neotica.tethys.ui.screen.characters.Fish
 import id.neotica.tethys.ui.screen.characters.Food
-import id.neotica.tethys.ui.screen.characters.LittleFish
 import id.neotica.tethys.ui.screen.characters.Seaweed
 import id.neotica.tethys.ui.screen.characters.Shark
+import id.neotica.tethys.ui.screen.characters.ThoughtBubble
+import id.neotica.tethys.ui.screen.characters.eggArt
+import id.neotica.tethys.ui.screen.characters.eggMeasureArts
+import id.neotica.tethys.ui.screen.characters.fishArt
 import id.neotica.tethys.ui.theme.aquariumColors
+import id.neotica.tethys.utils.nowMillis
+import kotlin.math.sin
 import kotlinx.coroutines.isActive
 import org.koin.compose.koinInject
 
 private const val SHARK_FONT_SIZE = 5
-private const val FISH_FONT_SIZE = 15
 
 @Composable
 fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
     val state by viewModel.uiState.collectAsState()
     val density = LocalDensity.current
     val haptic = LocalHapticFeedback.current
+    val textMeasurer = rememberTextMeasurer()
     val colors = aquariumColors(state.themeIndex)
+    val fullscreenController = LocalFullscreenController.current
     var lastScore by remember { mutableIntStateOf(state.totalFishEaten) }
+    var isFullscreen by remember { mutableStateOf(false) }
+    var menuOpen by remember { mutableStateOf(false) }
+    var activePanel by remember { mutableStateOf<AquariumPanel?>(null) }
+    val unlockedLore = unlockedLoreCount(state.totalFishEaten)
+    val hasUnseenLore = state.eggPhase == EggPhase.HATCHED && unlockedLore > state.loreSeen
+
+    DisposableEffect(Unit) {
+        onDispose { fullscreenController.setFullscreen(false) }
+    }
 
     LaunchedEffect(state.totalFishEaten) {
         if (state.totalFishEaten > lastScore) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
         lastScore = state.totalFishEaten
+    }
+
+    LaunchedEffect(density) {
+        val sizes = FishSpecies.entries.associateWith { species ->
+            val profile = speciesProfile(species)
+            val style = TextStyle(
+                fontFamily = FontFamily.Monospace,
+                fontSize = profile.fontSizeSp.sp,
+                lineHeight = profile.fontSizeSp.sp
+            )
+            val arts = listOf(
+                fishArt(species, facingRight = false, puffed = false),
+                fishArt(species, facingRight = true, puffed = false),
+                fishArt(species, facingRight = false, puffed = true),
+                fishArt(species, facingRight = true, puffed = true)
+            )
+            val measured = arts.map { textMeasurer.measure(AnnotatedString(it), style) }
+            measured.maxOf { it.size.width }.toFloat() to
+                measured.maxOf { it.size.height }.toFloat()
+        }
+        viewModel.setSpeciesSizes(sizes)
+
+        val eggStyle = TextStyle(
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            lineHeight = 12.sp
+        )
+        val eggSizes = eggMeasureArts().map {
+            textMeasurer.measure(AnnotatedString(it), eggStyle)
+        }
+        viewModel.setEggSize(
+            widthPx = eggSizes.maxOf { it.size.width }.toFloat(),
+            heightPx = eggSizes.maxOf { it.size.height }.toFloat()
+        )
+    }
+
+    var lastEggPhase by remember { mutableStateOf(state.eggPhase) }
+    LaunchedEffect(state.eggPhase) {
+        if (state.eggPhase != lastEggPhase) {
+            if (state.eggPhase == EggPhase.CRACKING || state.eggPhase == EggPhase.HATCHED) {
+                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+            }
+            lastEggPhase = state.eggPhase
+        }
     }
 
     BoxWithConstraints(
@@ -61,8 +141,16 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
+        val topInsetPx = with(density) {
+            WindowInsets.statusBars.asPaddingValues().calculateTopPadding().toPx()
+        }
+        val bottomInsetPx = with(density) {
+            WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding().toPx()
+        }
+        val dirtHeightPx = with(density) { 24.dp.toPx() }
+        val waterBottomY = (heightPx - bottomInsetPx - dirtHeightPx).coerceAtLeast(0f)
 
-        viewModel.setBounds(widthPx = widthPx, heightPx = heightPx)
+        viewModel.setBounds(widthPx = widthPx, heightPx = waterBottomY)
 
         LaunchedEffect(Unit) {
             while (isActive) {
@@ -72,10 +160,18 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             }
         }
 
+        DirtSurface(
+            x = 0f,
+            y = waterBottomY,
+            widthPx = widthPx,
+            heightPx = dirtHeightPx,
+            color = colors.ground
+        )
+
         state.plants.forEach { plant ->
             Seaweed(
                 x = plant.x,
-                bottomY = heightPx,
+                bottomY = waterBottomY,
                 height = plant.height,
                 variant = plant.glyphVariant,
                 phase = plant.phase,
@@ -94,39 +190,89 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
 
         state.fish.forEach { fish ->
             if (fish.alive) {
-                LittleFish(
+                Fish(
+                    species = fish.species,
                     x = fish.x,
                     y = fish.y,
-                    fontSize = FISH_FONT_SIZE.sp,
-                    color = colors.fish
+                    velocityX = fish.velocityX,
+                    puffed = fish.puffedTimer > 0,
+                    color = colors.fishColor(fish.species)
                 )
             }
         }
 
-        Shark(
-            x = state.sharkX,
-            y = state.sharkY,
-            velocityX = state.velocityX,
-            isBiting = state.isBiting,
-            frameCount = state.frameCount,
-            color = colors.shark,
-            onSizeChanged = { viewModel.updateTextSize(it) },
-            fontSize = SHARK_FONT_SIZE.sp
-        )
-
-        Text(
-            text = "FISH ${state.totalFishEaten}",
-            color = colors.shark.copy(alpha = 0.85f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 14.sp,
-            modifier = Modifier
-                .align(Alignment.TopStart)
-                .padding(start = 16.dp, top = 24.dp)
-        )
-
-        if (!state.hasInteracted) {
+        if (state.eggPhase != EggPhase.HATCHED) {
+            val wobble = sin(state.frameCount * 0.09f) * 2.5f
+            Egg(
+                x = state.eggX + wobble,
+                y = state.eggY,
+                art = eggArt(state.eggPhase, (state.frameCount / 5f).toInt()),
+                color = colors.shark,
+                fontSize = 12.sp
+            )
+            val blink = (0.55f + 0.45f * sin(state.frameCount * 0.07f)).coerceIn(0.15f, 1f)
+            val promptY = (state.eggY - with(density) { 20.dp.toPx() })
+                .coerceAtLeast(topInsetPx + 8f)
             Text(
-                text = "tap to feed · tap fish to scare · drag shark · hold to recolor",
+                text = "TAP THE EGG TO HATCH",
+                color = colors.shark.copy(alpha = blink),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                textAlign = TextAlign.Center,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .offset(y = with(density) { promptY.toDp() })
+            )
+        }
+
+        if (state.eggPhase == EggPhase.HATCHED) {
+            Shark(
+                x = state.sharkX,
+                y = state.sharkY,
+                velocityX = state.velocityX,
+                isBiting = state.isBiting,
+                frameCount = state.frameCount,
+                color = colors.shark,
+                onSizeChanged = { viewModel.updateTextSize(it) },
+                fontSize = SHARK_FONT_SIZE.sp
+            )
+        }
+
+        state.thought?.let { thought ->
+            ThoughtBubble(
+                x = state.sharkX + state.textSize.width * 0.65f,
+                y = (state.sharkY - 26f).coerceAtLeast(topInsetPx + 8f),
+                text = thought,
+                color = colors.shark
+            )
+        }
+
+        if (!isFullscreen && state.eggPhase == EggPhase.HATCHED) {
+            val heartCount = (state.joy / 20f).toInt().coerceIn(0, 5)
+            val hearts = buildString {
+                repeat(5) { index ->
+                    append(if (index < heartCount) "\u2665\uFE0E" else "\u2661\uFE0E")
+                }
+            }
+            Text(
+                text = "${state.mood.name} $hearts",
+                color = colors.shark.copy(alpha = 0.85f),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 14.sp,
+                lineHeight = 18.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, top = 8.dp)
+            )
+        }
+
+        if (!state.hasInteracted && !isFullscreen && state.eggPhase == EggPhase.HATCHED) {
+            val hintBottomPadding = with(density) {
+                (dirtHeightPx + bottomInsetPx).toDp()
+            } + 16.dp
+            Text(
+                text = "tap water to feed · tap shark to pet · tap fish to scare · drag shark · hold to recolor",
                 color = colors.shark.copy(alpha = 0.45f),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
@@ -134,7 +280,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 modifier = Modifier
                     .align(Alignment.BottomCenter)
                     .padding(horizontal = 16.dp)
-                    .padding(bottom = 104.dp)
+                    .padding(bottom = hintBottomPadding)
             )
         }
 
@@ -143,16 +289,35 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 .fillMaxSize()
                 .pointerInput(Unit) {
                     detectTapGestures(
-                        onTap = { offset -> viewModel.tap(offset.x, offset.y) },
+                        onTap = { offset ->
+                            if (isFullscreen) {
+                                isFullscreen = false
+                                fullscreenController.setFullscreen(false)
+                            } else {
+                                viewModel.tap(offset.x, offset.y)
+                            }
+                        },
                         onLongPress = { _ ->
-                            viewModel.cycleTheme()
-                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            if (state.eggPhase != EggPhase.HATCHED) {
+                                return@detectTapGestures
+                            }
+                            if (isFullscreen) {
+                                isFullscreen = false
+                                fullscreenController.setFullscreen(false)
+                            } else {
+                                viewModel.cycleTheme()
+                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                            }
                         }
                     )
                 }
                 .pointerInput(Unit) {
                     detectDragGestures(
-                        onDragStart = { offset -> viewModel.beginDragIfOnShark(offset.x, offset.y) },
+                        onDragStart = { offset ->
+                            if (!isFullscreen && state.eggPhase == EggPhase.HATCHED) {
+                                viewModel.beginDragIfOnShark(offset.x, offset.y)
+                            }
+                        },
                         onDragEnd = { viewModel.endDragShark() },
                         onDragCancel = { viewModel.endDragShark() }
                     ) { change, _ ->
@@ -161,5 +326,88 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     }
                 }
         )
+
+        if (!isFullscreen && activePanel == null && state.eggPhase == EggPhase.HATCHED) {
+            val fabBottom = with(density) {
+                (dirtHeightPx + bottomInsetPx).toDp()
+            } + 12.dp
+
+            if (menuOpen) {
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clickable(
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            onClick = { menuOpen = false }
+                        )
+                )
+            }
+
+            Column(
+                modifier = Modifier
+                    .align(Alignment.BottomEnd)
+                    .padding(end = 16.dp)
+                    .padding(bottom = fabBottom),
+                horizontalAlignment = Alignment.End
+            ) {
+                if (menuOpen) {
+                    AquariumMenu(
+                        colors = colors,
+                        loreLabel = "LORE $unlockedLore/${loreEntries.size}",
+                        loreHasNew = hasUnseenLore,
+                        onStats = {
+                            menuOpen = false
+                            activePanel = AquariumPanel.STATS
+                        },
+                        onLore = {
+                            menuOpen = false
+                            activePanel = AquariumPanel.LORE
+                            viewModel.markLoreSeen()
+                        },
+                        onFullscreen = {
+                            menuOpen = false
+                            isFullscreen = true
+                            fullscreenController.setFullscreen(true)
+                        },
+                        onSettings = {
+                            menuOpen = false
+                            activePanel = AquariumPanel.SETTINGS
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(8.dp))
+                }
+                AquariumFab(
+                    open = menuOpen,
+                    hasNewBadge = hasUnseenLore,
+                    colors = colors,
+                    onClick = { menuOpen = !menuOpen }
+                )
+            }
+        }
+
+        if (!isFullscreen && state.eggPhase == EggPhase.HATCHED) {
+            when (activePanel) {
+                AquariumPanel.STATS -> StatsPanel(
+                    fishEaten = state.totalFishEaten,
+                    sharkAgeMillis = nowMillis() - state.bornAtMillis,
+                    colors = colors,
+                    onClose = { activePanel = null }
+                )
+                AquariumPanel.LORE -> LorePanel(
+                    fishEaten = state.totalFishEaten,
+                    sharkAgeMillis = nowMillis() - state.bornAtMillis,
+                    colors = colors,
+                    onClose = { activePanel = null }
+                )
+                AquariumPanel.SETTINGS -> SettingsPanel(
+                    progressProvider = { viewModel.currentProgress() },
+                    onRestore = { viewModel.restoreProgress(it) },
+                    colors = colors,
+                    onClose = { activePanel = null }
+                )
+                null -> Unit
+            }
+        }
     }
 }

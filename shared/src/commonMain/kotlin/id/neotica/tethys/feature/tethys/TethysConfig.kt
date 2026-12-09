@@ -1,11 +1,8 @@
 package id.neotica.tethys.feature.tethys
 
 object TethysConfig {
-    const val FISH_COUNT = 10
     const val RESPAWN_DELAY_FRAMES = 180
     const val BITE_DURATION_FRAMES = 40
-    const val FISH_W = 14f
-    const val FISH_H = 14f
 
     const val MAX_FOOD = 5
     const val FOOD_LIFETIME_FRAMES = 480f
@@ -13,15 +10,52 @@ object TethysConfig {
     const val SHARK_CHASE_ACCEL = 0.06f
     const val SHARK_MAX_SPEED = 2.6f
     const val SHARK_EAT_RADIUS = 26f
+    const val SHARK_BOB_FREQUENCY = 0.035f
+    const val SHARK_BOB_AMPLITUDE = 0.18f
+
+    const val NEED_MAX = 100f
+    const val NEED_FLOOR = 10f
+    const val HUNGER_DECAY_PER_MIN = 1.0f
+    const val JOY_DECAY_PER_MIN = 0.5f
+    const val ENERGY_DECAY_PER_MIN = 0.4f
+    const val REST_ENERGY_GAIN_PER_MIN = 1.5f
+    const val NEEDS_SAVE_INTERVAL_MS = 30_000L
+    const val OFFLINE_DECAY_CAP_MS = 12L * 60 * 60 * 1000
+
+    const val SLEEPY_ENTER = 25f
+    const val SLEEPY_EXIT = 40f
+    const val HUNGRY_ENTER = 30f
+    const val HUNGRY_EXIT = 45f
+    const val BORED_ENTER = 35f
+    const val BORED_EXIT = 50f
+    const val STARVING_HUNGER = 15f
+
+    const val PET_JOY_GAIN = 6f
+    const val PET_ENERGY_GAIN = 2f
+    const val PET_COOLDOWN_FRAMES = 30
+    const val FOOD_HUNGER_GAIN = 20f
+    const val FOOD_JOY_GAIN = 3f
+    const val FISH_HUNGER_GAIN = 12f
+    const val FISH_JOY_GAIN = 5f
+
+    const val THOUGHT_DURATION_FRAMES = 150
+    const val THOUGHT_COOLDOWN_FRAMES = 420
+
+    const val CRACK_DURATION_FRAMES = 35
+    const val EGG_HITBOX_PADDING = 24f
+    const val EGG_FLOOR_GAP = 6f
 
     const val FLEE_RADIUS = 140f
-    const val FLEE_ACCEL = 0.10f
-    const val FLEE_MAX_SPEED = 2.4f
     const val PANIC_FRAMES = 60
+    const val PANIC_SPEED_MULT = 1.8f
+    const val PUFF_DURATION_FRAMES = 90
 
-    const val FISH_SEEK_RADIUS = 220f
     const val FISH_SEEK_ACCEL = 0.035f
-    const val FISH_MAX_SPEED = 1.4f
+    const val EATING_FRAMES = 25
+
+    const val WANDER_INTERVAL_MIN = 60
+    const val WANDER_INTERVAL_MAX = 180
+    const val WANDER_ACCEL = 0.012f
 
     const val SCHOOL_RADIUS = 90f
     const val SCHOOL_SEPARATION = 0.06f

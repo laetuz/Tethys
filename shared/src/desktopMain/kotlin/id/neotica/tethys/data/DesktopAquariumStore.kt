@@ -15,7 +15,13 @@ class DesktopAquariumStore(
             }
             AquariumProgress(
                 totalFishEaten = properties.getProperty(KEY_FISH)?.toIntOrNull() ?: 0,
-                themeIndex = properties.getProperty(KEY_THEME)?.toIntOrNull() ?: 0
+                themeIndex = properties.getProperty(KEY_THEME)?.toIntOrNull() ?: 0,
+                hunger = properties.getProperty(KEY_HUNGER)?.toFloatOrNull() ?: 70f,
+                joy = properties.getProperty(KEY_JOY)?.toFloatOrNull() ?: 70f,
+                energy = properties.getProperty(KEY_ENERGY)?.toFloatOrNull() ?: 80f,
+                bornAtMillis = properties.getProperty(KEY_BORN_AT)?.toLongOrNull() ?: 0L,
+                savedAtMillis = properties.getProperty(KEY_SAVED_AT)?.toLongOrNull() ?: 0L,
+                loreSeen = properties.getProperty(KEY_LORE_SEEN)?.toIntOrNull() ?: 0
             )
         }.getOrDefault(AquariumProgress())
     }
@@ -26,6 +32,12 @@ class DesktopAquariumStore(
             val properties = Properties().apply {
                 setProperty(KEY_FISH, progress.totalFishEaten.toString())
                 setProperty(KEY_THEME, progress.themeIndex.toString())
+                setProperty(KEY_HUNGER, progress.hunger.toString())
+                setProperty(KEY_JOY, progress.joy.toString())
+                setProperty(KEY_ENERGY, progress.energy.toString())
+                setProperty(KEY_BORN_AT, progress.bornAtMillis.toString())
+                setProperty(KEY_SAVED_AT, progress.savedAtMillis.toString())
+                setProperty(KEY_LORE_SEEN, progress.loreSeen.toString())
             }
             file.outputStream().use { properties.store(it, "Tethys aquarium progress") }
         }
@@ -34,5 +46,11 @@ class DesktopAquariumStore(
     private companion object {
         const val KEY_FISH = "total_fish_eaten"
         const val KEY_THEME = "theme_index"
+        const val KEY_HUNGER = "hunger"
+        const val KEY_JOY = "joy"
+        const val KEY_ENERGY = "energy"
+        const val KEY_BORN_AT = "born_at_millis"
+        const val KEY_SAVED_AT = "saved_at_millis"
+        const val KEY_LORE_SEEN = "lore_seen"
     }
 }

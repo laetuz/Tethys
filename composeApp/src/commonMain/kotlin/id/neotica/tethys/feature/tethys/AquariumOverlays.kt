@@ -1,0 +1,397 @@
+package id.neotica.tethys.feature.tethys
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ColumnScope
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.Text
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.platform.LocalClipboardManager
+import androidx.compose.ui.text.AnnotatedString
+import androidx.compose.ui.text.font.FontFamily
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
+import id.neotica.tethys.data.AquariumProgress
+import id.neotica.tethys.data.decodeAquariumProgress
+import id.neotica.tethys.data.encodeAquariumProgress
+import id.neotica.tethys.ui.LocalBackupFileController
+import id.neotica.tethys.ui.theme.AquariumColors
+
+enum class AquariumPanel {
+    STATS,
+    LORE,
+    SETTINGS
+}
+
+fun formatSharkAge(millis: Long): String {
+    val totalMinutes = (millis / 60_000L).coerceAtLeast(0L)
+    return when {
+        totalMinutes < 60L -> "${totalMinutes}m"
+        totalMinutes < 24L * 60L -> "${totalMinutes / 60L}h ${totalMinutes % 60L}m"
+        else -> "${totalMinutes / (24L * 60L)}d ${(totalMinutes % (24L * 60L)) / 60L}h"
+    }
+}
+
+@Composable
+fun AquariumFab(
+    open: Boolean,
+    hasNewBadge: Boolean,
+    colors: AquariumColors,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .size(46.dp)
+            .clip(CircleShape)
+            .background(Color.Black)
+            .border(1.dp, colors.shark.copy(alpha = 0.6f), CircleShape)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = if (open) "×" else "+",
+            color = colors.shark,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 20.sp
+        )
+        if (hasNewBadge && !open) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopEnd)
+                    .padding(top = 5.dp, end = 5.dp)
+                    .size(7.dp)
+                    .clip(CircleShape)
+                    .background(colors.shark)
+            )
+        }
+    }
+}
+
+@Composable
+fun AquariumMenu(
+    colors: AquariumColors,
+    loreLabel: String,
+    loreHasNew: Boolean,
+    onStats: () -> Unit,
+    onLore: () -> Unit,
+    onFullscreen: () -> Unit,
+    onSettings: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Column(
+        modifier = modifier
+            .width(180.dp)
+            .background(Color.Black)
+            .border(1.dp, colors.shark.copy(alpha = 0.6f))
+    ) {
+        MenuRow("STATS", enabled = true, colors = colors, onClick = onStats)
+        MenuRow(
+            label = if (loreHasNew) "$loreLabel · NEW" else loreLabel,
+            enabled = true,
+            colors = colors,
+            onClick = onLore
+        )
+        MenuRow("FULLSCREEN", enabled = true, colors = colors, onClick = onFullscreen)
+        MenuRow("SETTINGS", enabled = true, colors = colors, onClick = onSettings)
+    }
+}
+
+@Composable
+private fun MenuRow(
+    label: String,
+    enabled: Boolean,
+    colors: AquariumColors,
+    onClick: () -> Unit
+) {
+    Text(
+        text = label,
+        color = colors.shark.copy(alpha = if (enabled) 0.9f else 0.35f),
+        fontFamily = FontFamily.Monospace,
+        fontSize = 12.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 9.dp)
+    )
+}
+
+@Composable
+fun TerminalPanel(
+    title: String,
+    colors: AquariumColors,
+    onClose: () -> Unit,
+    content: @Composable ColumnScope.() -> Unit
+) {
+    Box(modifier = Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .background(Color.Black.copy(alpha = 0.75f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = onClose
+                )
+        )
+        Column(
+            modifier = Modifier
+                .widthIn(max = 340.dp)
+                .fillMaxWidth(0.86f)
+                .background(Color.Black)
+                .border(1.dp, colors.shark.copy(alpha = 0.7f))
+                .clickable(
+                    interactionSource = remember { MutableInteractionSource() },
+                    indication = null,
+                    onClick = {}
+                )
+                .padding(16.dp)
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween
+            ) {
+                Text(
+                    text = "[ $title ]",
+                    color = colors.shark,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp
+                )
+                Text(
+                    text = "X",
+                    color = colors.shark.copy(alpha = 0.7f),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    modifier = Modifier.clickable(onClick = onClose)
+                )
+            }
+            Spacer(modifier = Modifier.height(12.dp))
+            content()
+        }
+    }
+}
+
+@Composable
+fun StatsPanel(
+    fishEaten: Int,
+    sharkAgeMillis: Long,
+    colors: AquariumColors,
+    onClose: () -> Unit
+) {
+    val level = levelForFish(fishEaten)
+    val toNext = fishToNextLevel(fishEaten)
+    TerminalPanel(title = "STATS", colors = colors, onClose = onClose) {
+        StatRow("FISH EATEN", fishEaten.toString(), colors)
+        StatRow("SHARK AGE", formatSharkAge(sharkAgeMillis), colors)
+        StatRow("LEVEL", level.toString(), colors)
+        if (toNext != null) {
+            StatRow("TO LV ${level + 1}", "$toNext FISH", colors)
+        } else {
+            StatRow("NEXT", "MAX", colors)
+        }
+    }
+}
+
+@Composable
+private fun StatRow(label: String, value: String, colors: AquariumColors) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(vertical = 5.dp),
+        horizontalArrangement = Arrangement.SpaceBetween
+    ) {
+        Text(
+            text = label,
+            color = colors.shark.copy(alpha = 0.75f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.sp
+        )
+        Text(
+            text = value,
+            color = colors.shark,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.sp
+        )
+    }
+}
+
+@Composable
+fun LorePanel(
+    fishEaten: Int,
+    sharkAgeMillis: Long,
+    colors: AquariumColors,
+    onClose: () -> Unit
+) {
+    val level = levelForFish(fishEaten)
+    val unlocked = unlockedLoreCount(fishEaten)
+    TerminalPanel(title = "LORE", colors = colors, onClose = onClose) {
+        Text(
+            text = "DEEP-SEA OBSERVATION FEED 7-B · LV $level · " +
+                "$unlocked/${loreEntries.size} DECLASSIFIED",
+            color = colors.shark.copy(alpha = 0.55f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp
+        )
+        Spacer(modifier = Modifier.height(10.dp))
+        Column(
+            modifier = Modifier
+                .heightIn(max = 460.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            loreEntries.forEachIndexed { index, entry ->
+                val isUnlocked = level >= entry.unlockLevel
+                Text(
+                    text = ">> ${loreEntryLabel(entry)} · LV ${entry.unlockLevel}",
+                    color = colors.shark.copy(alpha = if (isUnlocked) 0.8f else 0.35f),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp
+                )
+                if (isUnlocked) {
+                    Text(
+                        text = entry.title,
+                        color = colors.shark,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 12.sp
+                    )
+                    Text(
+                        text = loreBody(entry, fishEaten, sharkAgeMillis),
+                        color = colors.shark.copy(alpha = 0.85f),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        lineHeight = 15.sp
+                    )
+                } else {
+                    Text(
+                        text = "[ SEALED — LV ${entry.unlockLevel} ]",
+                        color = colors.shark.copy(alpha = 0.35f),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp
+                    )
+                }
+                if (index != loreEntries.lastIndex) {
+                    Spacer(modifier = Modifier.height(12.dp))
+                }
+            }
+        }
+    }
+}
+
+@Composable
+fun SettingsPanel(
+    progressProvider: () -> AquariumProgress,
+    onRestore: (AquariumProgress) -> Unit,
+    colors: AquariumColors,
+    onClose: () -> Unit
+) {
+    val clipboard = LocalClipboardManager.current
+    val backupFiles = LocalBackupFileController.current
+    var message by remember { mutableStateOf<String?>(null) }
+
+    TerminalPanel(title = "SETTINGS", colors = colors, onClose = onClose) {
+        Text(
+            text = "DATA BACKUP",
+            color = colors.shark.copy(alpha = 0.55f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        ActionRow(
+            label = "COPY BACKUP CODE",
+            colors = colors,
+            onClick = {
+                val code = encodeAquariumProgress(progressProvider())
+                clipboard.setText(AnnotatedString(code))
+                message = "COPIED TO CLIPBOARD"
+            }
+        )
+        ActionRow(
+            label = "PASTE BACKUP CODE",
+            colors = colors,
+            onClick = {
+                val text = clipboard.getText()?.text
+                val restored = text?.let { decodeAquariumProgress(it) }
+                if (restored == null) {
+                    message = "INVALID CODE"
+                } else {
+                    onRestore(restored)
+                    message = "RESTORED"
+                }
+            }
+        )
+        if (backupFiles.supported) {
+            ActionRow(
+                label = "EXPORT TO FILE",
+                colors = colors,
+                onClick = {
+                    backupFiles.export(encodeAquariumProgress(progressProvider()))
+                    message = "EXPORT OPENED"
+                }
+            )
+            ActionRow(
+                label = "IMPORT FROM FILE",
+                colors = colors,
+                onClick = {
+                    backupFiles.import { text ->
+                        val restored = text?.let { decodeAquariumProgress(it) }
+                        if (restored == null) {
+                            message = "IMPORT FAILED"
+                        } else {
+                            onRestore(restored)
+                            message = "RESTORED FROM FILE"
+                        }
+                    }
+                }
+            )
+        }
+        Spacer(modifier = Modifier.height(8.dp))
+        Text(
+            text = message ?: " ",
+            color = colors.shark.copy(alpha = 0.7f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp
+        )
+    }
+}
+
+@Composable
+private fun ActionRow(
+    label: String,
+    colors: AquariumColors,
+    onClick: () -> Unit
+) {
+    Text(
+        text = "> $label",
+        color = colors.shark.copy(alpha = 0.9f),
+        fontFamily = FontFamily.Monospace,
+        fontSize = 13.sp,
+        modifier = Modifier
+            .fillMaxWidth()
+            .clickable(onClick = onClick)
+            .padding(vertical = 7.dp)
+    )
+}

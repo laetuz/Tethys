@@ -7,18 +7,36 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
 
     override fun load(): AquariumProgress = AquariumProgress(
         totalFishEaten = prefs.getInt(KEY_FISH, 0),
-        themeIndex = prefs.getInt(KEY_THEME, 0)
+        themeIndex = prefs.getInt(KEY_THEME, 0),
+        hunger = prefs.getFloat(KEY_HUNGER, 70f),
+        joy = prefs.getFloat(KEY_JOY, 70f),
+        energy = prefs.getFloat(KEY_ENERGY, 80f),
+        bornAtMillis = prefs.getLong(KEY_BORN_AT, 0L),
+        savedAtMillis = prefs.getLong(KEY_SAVED_AT, 0L),
+        loreSeen = prefs.getInt(KEY_LORE_SEEN, 0)
     )
 
     override fun save(progress: AquariumProgress) {
         prefs.edit()
             .putInt(KEY_FISH, progress.totalFishEaten)
             .putInt(KEY_THEME, progress.themeIndex)
+            .putFloat(KEY_HUNGER, progress.hunger)
+            .putFloat(KEY_JOY, progress.joy)
+            .putFloat(KEY_ENERGY, progress.energy)
+            .putLong(KEY_BORN_AT, progress.bornAtMillis)
+            .putLong(KEY_SAVED_AT, progress.savedAtMillis)
+            .putInt(KEY_LORE_SEEN, progress.loreSeen)
             .apply()
     }
 
     private companion object {
         const val KEY_FISH = "total_fish_eaten"
         const val KEY_THEME = "theme_index"
+        const val KEY_HUNGER = "hunger"
+        const val KEY_JOY = "joy"
+        const val KEY_ENERGY = "energy"
+        const val KEY_BORN_AT = "born_at_millis"
+        const val KEY_SAVED_AT = "saved_at_millis"
+        const val KEY_LORE_SEEN = "lore_seen"
     }
 }

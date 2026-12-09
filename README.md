@@ -51,11 +51,16 @@
 
 ## Features
 
-- **Swimming shark** — sinusoidal undulation with two-frame animation creates a fluid swimming illusion
+- **Swimming shark** — gentle sinusoidal bob with two-frame animation creates a fluid swimming illusion
+- **Egg birth** — a fresh install starts with a braille shark-egg case; tap it to crack it open and release the shark. That moment is the shark's birth (Stats age counts from hatch), and nothing is saved before it
+- **Sentient shark** — hunger, joy, and energy decay in real time (including offline); moods (happy / hungry / bored / sleepy) drive its behavior and thought bubbles. Pet it to cheer it up, feed it to keep it full — a starving shark hunts fish on its own
+- **System menu** — a terminal-style FAB (bottom-right) opens stats (lifetime fish eaten, shark age, level), a deep-sea research lore feed that unlocks by level, locked lore slots, immersive fullscreen, and settings with backup/restore via clipboard code or an Android file export/import
+- **Levels & lore** — eating fish levels up the shark (Lv1–15); milestone logs (Lv 1/3/5/8/12/15) tell a cold research-log story that ends with the observer being recognized. Unseen entries mark the FAB with a dot until read
 - **Hungry predator** — chase and eat little fish with AABB collision detection; fish respawn at random edges
+- **Three species** — schooling minnows, solo tuna, and puffers that inflate when startled; fish wander idly, compete with the shark for dropped food, and flee when it approaches
 - **Bite mechanics** — the shark opens its mouth when it catches a fish or when you tap it
 - **Touch aquarium** — tap the water to drop food (the shark chases it and fish are lured), tap a fish to scare it away, drag the shark to steer it, long-press to cycle green/cyan/amber phosphor themes
-- **Living tank** — fish flee the shark, school together, and seek nearby food; bubbles rise, seaweed sways, and you can plant more
+- **Living tank** — fish flee the shark, school together, and seek nearby food; bubbles rise, seaweed sways from a textured dirt floor, and you can plant more
 - **Persistent stats** — fish-eaten count and theme survive relaunches (SharedPreferences on Android, `~/.tethys/aquarium.properties` on desktop)
 - **Braille mirroring** — hand-rolled `mirror()` extension swaps Braille dots to flip the shark left/right
 - **Watch face** — idle shark with time, battery & steps on Wear OS (Watch Face Format), turns white and freezes in ambient mode

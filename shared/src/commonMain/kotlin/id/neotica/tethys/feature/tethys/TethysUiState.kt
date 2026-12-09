@@ -2,6 +2,19 @@ package id.neotica.tethys.feature.tethys
 
 import androidx.compose.ui.unit.IntSize
 
+enum class SharkMood {
+    HAPPY,
+    HUNGRY,
+    BORED,
+    SLEEPY
+}
+
+enum class EggPhase {
+    INTACT,
+    CRACKING,
+    HATCHED
+}
+
 data class TethysUiState(
     val sharkX: Float = 0f,
     val sharkY: Float = 0f,
@@ -15,21 +28,41 @@ data class TethysUiState(
     val plants: List<PlantState> = emptyList(),
     val totalFishEaten: Int = 0,
     val themeIndex: Int = 0,
+    val bornAtMillis: Long = 0L,
     val isDragging: Boolean = false,
     val hasInteracted: Boolean = false,
-    val textSize: IntSize = IntSize.Zero
+    val textSize: IntSize = IntSize.Zero,
+    val hunger: Float = 70f,
+    val joy: Float = 70f,
+    val energy: Float = 80f,
+    val mood: SharkMood = SharkMood.HAPPY,
+    val thought: String? = null,
+    val thoughtTimer: Int = 0,
+    val thoughtCooldown: Int = 0,
+    val petCooldown: Int = 0,
+    val eggPhase: EggPhase = EggPhase.HATCHED,
+    val crackTimer: Int = 0,
+    val eggX: Float = 0f,
+    val eggY: Float = 0f,
+    val eggWidth: Float = 0f,
+    val eggHeight: Float = 0f,
+    val loreSeen: Int = 0
 ) {
     val isBiting: Boolean get() = bitingTimer > 0f
 }
 
 data class FishState(
+    val species: FishSpecies,
     val x: Float,
     val y: Float,
     val velocityX: Float,
     val velocityY: Float,
     val alive: Boolean,
     val respawnTimer: Int = 0,
-    val panicTimer: Int = 0
+    val panicTimer: Int = 0,
+    val puffedTimer: Int = 0,
+    val eatingTimer: Int = 0,
+    val wanderTimer: Int = 0
 )
 
 data class FoodState(

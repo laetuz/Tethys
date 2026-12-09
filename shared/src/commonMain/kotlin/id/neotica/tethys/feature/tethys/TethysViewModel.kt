@@ -3,9 +3,11 @@ package id.neotica.tethys.feature.tethys
 import androidx.compose.ui.unit.IntSize
 import id.neotica.tethys.data.AquariumProgress
 import id.neotica.tethys.data.AquariumStore
+import id.neotica.tethys.utils.nowMillis
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.cos
 import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
@@ -16,33 +18,61 @@ class TethysViewModel(private val store: AquariumStore) {
 
     private var maxWidthPx = 0f
     private var maxHeightPx = 0f
-    private var initialized = false
+    private var boundsInitialized = false
+    private var worldInitialized = false
     private var dragLastX = 0f
     private var dragLastY = 0f
+    private var lastNeedsCheckMillis = 0L
+    private var needsSaveAccumulatorMs = 0L
+
+    private val speciesSizes = mutableMapOf(
+        FishSpecies.MINNOW to (42f to 22f),
+        FishSpecies.TUNA to (60f to 32f),
+        FishSpecies.PUFFER to (46f to 30f)
+    )
 
     init {
         val progress = store.load()
+        val unborn = progress.bornAtMillis <= 0L
+        var hunger = progress.hunger
+        var joy = progress.joy
+        var energy = progress.energy
+        if (!unborn && progress.savedAtMillis > 0L) {
+            val elapsed = (nowMillis() - progress.savedAtMillis)
+                .coerceIn(0L, TethysConfig.OFFLINE_DECAY_CAP_MS)
+            val minutes = elapsed / 60_000f
+            hunger = (hunger - minutes * TethysConfig.HUNGER_DECAY_PER_MIN)
+                .coerceAtLeast(TethysConfig.NEED_FLOOR)
+            joy = (joy - minutes * TethysConfig.JOY_DECAY_PER_MIN)
+                .coerceAtLeast(TethysConfig.NEED_FLOOR)
+            energy = (energy - minutes * TethysConfig.ENERGY_DECAY_PER_MIN)
+                .coerceAtLeast(TethysConfig.NEED_FLOOR)
+        }
         _uiState.value = _uiState.value.copy(
             totalFishEaten = progress.totalFishEaten,
-            themeIndex = progress.themeIndex
+            themeIndex = progress.themeIndex,
+            hunger = hunger,
+            joy = joy,
+            energy = energy,
+            bornAtMillis = if (unborn) 0L else progress.bornAtMillis,
+            mood = resolveMood(SharkMood.HAPPY, hunger, joy, energy),
+            eggPhase = if (unborn) EggPhase.INTACT else EggPhase.HATCHED,
+            loreSeen = progress.loreSeen.coerceIn(
+                0,
+                unlockedLoreCount(progress.totalFishEaten)
+            )
         )
+        lastNeedsCheckMillis = nowMillis()
     }
 
     fun setBounds(widthPx: Float, heightPx: Float) {
         maxWidthPx = widthPx
         maxHeightPx = heightPx
-        if (!initialized && widthPx > 0 && heightPx > 0) {
-            initialized = true
-            val spacing = maxWidthPx / (TethysConfig.FISH_COUNT + 1)
+        if (!boundsInitialized && widthPx > 0 && heightPx > 0) {
+            boundsInitialized = true
             _uiState.value = _uiState.value.copy(
                 sharkX = maxWidthPx / 2f,
                 sharkY = maxHeightPx / 2f,
-                fish = List(TethysConfig.FISH_COUNT) { i ->
-                    newFish(
-                        x = spacing * (i + 1),
-                        y = maxHeightPx * (0.2f + 0.6f * i / TethysConfig.FISH_COUNT)
-                    )
-                },
                 plants = List(TethysConfig.PLANT_INITIAL) { i ->
                     PlantState(
                         x = maxWidthPx * (i + 0.5f) / TethysConfig.PLANT_INITIAL +
@@ -53,17 +83,113 @@ class TethysViewModel(private val store: AquariumStore) {
                     )
                 }
             )
+            updateEggPosition()
+            if (_uiState.value.eggPhase == EggPhase.HATCHED) {
+                initializeWorld()
+            }
+        } else {
+            updateEggPosition()
         }
+    }
+
+    fun setEggSize(widthPx: Float, heightPx: Float) {
+        if (widthPx <= 0f || heightPx <= 0f) return
+        _uiState.value = _uiState.value.copy(eggWidth = widthPx, eggHeight = heightPx)
+        updateEggPosition()
+    }
+
+    private fun updateEggPosition() {
+        val s = _uiState.value
+        if (s.eggWidth <= 0f || s.eggHeight <= 0f) return
+        val eggX = (maxWidthPx - s.eggWidth) / 2f
+        val eggY = (maxHeightPx - s.eggHeight - TethysConfig.EGG_FLOOR_GAP).coerceAtLeast(0f)
+        _uiState.value = s.copy(eggX = eggX, eggY = eggY)
+    }
+
+    private fun initializeWorld() {
+        if (worldInitialized) return
+        if (maxWidthPx <= 0f || maxHeightPx <= 0f) return
+        worldInitialized = true
+        val s = _uiState.value
+        val slots = fishSpawnSlots.shuffled()
+        val spacing = maxWidthPx / (slots.size + 1)
+        _uiState.value = s.copy(
+            sharkX = maxWidthPx / 2f,
+            sharkY = maxHeightPx / 2f,
+            fish = slots.mapIndexed { i, species ->
+                newFish(
+                    species = species,
+                    x = spacing * (i + 1),
+                    y = maxHeightPx * (0.15f + 0.7f * i / slots.size)
+                )
+            }
+        )
+    }
+
+    private fun clearWorld() {
+        worldInitialized = false
+        val s = _uiState.value
+        _uiState.value = s.copy(fish = emptyList(), food = emptyList(), bubbles = emptyList())
+    }
+
+    fun setSpeciesSizes(sizes: Map<FishSpecies, Pair<Float, Float>>) {
+        speciesSizes.putAll(sizes)
     }
 
     fun tick() {
         val s = _uiState.value
-        if (!initialized) return
+        if (!boundsInitialized) return
+        val frame = s.frameCount + 1f
+
+        when (s.eggPhase) {
+            EggPhase.INTACT -> {
+                lastNeedsCheckMillis = nowMillis()
+                _uiState.value = s.copy(frameCount = frame, bubbles = nextBubbles(s, frame))
+                return
+            }
+            EggPhase.CRACKING -> {
+                lastNeedsCheckMillis = nowMillis()
+                val timer = s.crackTimer - 1
+                val bubbles = nextBubbles(s, frame)
+                if (timer <= 0) {
+                    completeHatch(s.copy(frameCount = frame, bubbles = bubbles))
+                } else {
+                    _uiState.value = s.copy(
+                        frameCount = frame,
+                        crackTimer = timer,
+                        bubbles = bubbles
+                    )
+                }
+                return
+            }
+            EggPhase.HATCHED -> Unit
+        }
 
         val tw = s.textSize.width.toFloat()
         val th = s.textSize.height.toFloat()
-        val frame = s.frameCount + 1f
         val fleeRadius = maxOf(TethysConfig.FLEE_RADIUS, tw * 0.6f)
+
+        val now = nowMillis()
+        val elapsedMs = (now - lastNeedsCheckMillis)
+            .coerceIn(0L, TethysConfig.OFFLINE_DECAY_CAP_MS)
+        lastNeedsCheckMillis = now
+        var hunger = s.hunger
+        var joy = s.joy
+        var energy = s.energy
+        if (elapsedMs > 0L) {
+            val minutes = elapsedMs / 60_000f
+            hunger = (hunger - minutes * TethysConfig.HUNGER_DECAY_PER_MIN)
+                .coerceAtLeast(TethysConfig.NEED_FLOOR)
+            joy = (joy - minutes * TethysConfig.JOY_DECAY_PER_MIN)
+                .coerceAtLeast(TethysConfig.NEED_FLOOR)
+            energy = if (s.mood == SharkMood.SLEEPY) {
+                (energy + minutes * TethysConfig.REST_ENERGY_GAIN_PER_MIN)
+                    .coerceAtMost(TethysConfig.NEED_MAX)
+            } else {
+                (energy - minutes * TethysConfig.ENERGY_DECAY_PER_MIN)
+                    .coerceAtLeast(TethysConfig.NEED_FLOOR)
+            }
+        }
 
         val food = s.food.filter { frame - it.spawnFrame < TethysConfig.FOOD_LIFETIME_FRAMES }
 
@@ -73,21 +199,61 @@ class TethysViewModel(private val store: AquariumStore) {
         var vy = s.velocityY
 
         if (!s.isDragging) {
-            val target = food.minByOrNull { d2(s.sharkX + tw / 2f, s.sharkY + th / 2f, it.x, it.y) }
-            if (target != null) {
-                val dx = target.x - (s.sharkX + tw / 2f)
-                val dy = target.y - (s.sharkY + th / 2f)
-                val len = hypot(dx, dy).coerceAtLeast(1f)
-                vx += dx / len * TethysConfig.SHARK_CHASE_ACCEL
-                vy += dy / len * TethysConfig.SHARK_CHASE_ACCEL
+            val foodTarget = food.minByOrNull {
+                d2(s.sharkX + tw / 2f, s.sharkY + th / 2f, it.x, it.y)
+            }
+            val starving = s.mood == SharkMood.HUNGRY && s.hunger <= TethysConfig.STARVING_HUNGER
+            val prey = if (foodTarget == null && starving) {
+                s.fish.filter { it.alive }.minByOrNull { f ->
+                    val (fw, fh) = sizeOf(f.species)
+                    d2(
+                        s.sharkX + tw / 2f, s.sharkY + th / 2f,
+                        f.x + fw / 2f, f.y + fh / 2f
+                    )
+                }
             } else {
-                vy += sin(frame * 0.08f) * 0.5f
+                null
             }
 
+            if (foodTarget != null) {
+                val chaseMult = when (s.mood) {
+                    SharkMood.HUNGRY -> 1.25f
+                    SharkMood.BORED -> 0.7f
+                    else -> 1f
+                }
+                val dx = foodTarget.x - (s.sharkX + tw / 2f)
+                val dy = foodTarget.y - (s.sharkY + th / 2f)
+                val len = hypot(dx, dy).coerceAtLeast(1f)
+                vx += dx / len * TethysConfig.SHARK_CHASE_ACCEL * chaseMult
+                vy += dy / len * TethysConfig.SHARK_CHASE_ACCEL * chaseMult
+            } else if (prey != null) {
+                val (pw, ph) = sizeOf(prey.species)
+                val dx = (prey.x + pw / 2f) - (s.sharkX + tw / 2f)
+                val dy = (prey.y + ph / 2f) - (s.sharkY + th / 2f)
+                val len = hypot(dx, dy).coerceAtLeast(1f)
+                vx += dx / len * TethysConfig.SHARK_CHASE_ACCEL * 1.2f
+                vy += dy / len * TethysConfig.SHARK_CHASE_ACCEL * 1.2f
+            } else {
+                val bobScale = when (s.mood) {
+                    SharkMood.SLEEPY -> 0.5f
+                    SharkMood.HUNGRY -> 1.1f
+                    SharkMood.BORED -> 0.9f
+                    SharkMood.HAPPY -> 1f
+                }
+                vy += sin(frame * TethysConfig.SHARK_BOB_FREQUENCY) *
+                    TethysConfig.SHARK_BOB_AMPLITUDE * bobScale
+            }
+
+            val speedMult = when (s.mood) {
+                SharkMood.SLEEPY -> 0.6f
+                SharkMood.HUNGRY -> 1.15f
+                else -> 1f
+            }
+            val maxSpeed = TethysConfig.SHARK_MAX_SPEED * speedMult
             val speed = hypot(vx, vy)
-            if (speed > TethysConfig.SHARK_MAX_SPEED) {
-                vx = vx / speed * TethysConfig.SHARK_MAX_SPEED
-                vy = vy / speed * TethysConfig.SHARK_MAX_SPEED
+            if (speed > maxSpeed) {
+                vx = vx / speed * maxSpeed
+                vy = vy / speed * maxSpeed
             }
 
             x += vx
@@ -124,12 +290,12 @@ class TethysViewModel(private val store: AquariumStore) {
                 if (next.respawnTimer <= 0) {
                     val edge = Random.nextInt(4)
                     val (fx, fy) = when (edge) {
-                        0 -> Pair(Random.nextFloat() * maxWidthPx, -TethysConfig.FISH_H)
-                        1 -> Pair(Random.nextFloat() * maxWidthPx, maxHeightPx + TethysConfig.FISH_H)
-                        2 -> Pair(-TethysConfig.FISH_W, Random.nextFloat() * maxHeightPx)
-                        else -> Pair(maxWidthPx + TethysConfig.FISH_W, Random.nextFloat() * maxHeightPx)
+                        0 -> Pair(Random.nextFloat() * maxWidthPx, -sizeOf(f.species).second)
+                        1 -> Pair(Random.nextFloat() * maxWidthPx, maxHeightPx + sizeOf(f.species).second)
+                        2 -> Pair(-sizeOf(f.species).first, Random.nextFloat() * maxHeightPx)
+                        else -> Pair(maxWidthPx + sizeOf(f.species).first, Random.nextFloat() * maxHeightPx)
                     }
-                    newFish(fx, fy)
+                    newFish(f.species, fx, fy)
                 } else {
                     next
                 }
@@ -138,22 +304,60 @@ class TethysViewModel(private val store: AquariumStore) {
             }
         }
 
+        val foodAfterFish = remainingFood.toMutableList()
+        val fishAfterFood = moved.toMutableList()
+        var foodIndex = 0
+        while (foodIndex < foodAfterFish.size) {
+            val item = foodAfterFish[foodIndex]
+            var eaterIndex = -1
+            var bestDistance = Float.MAX_VALUE
+            fishAfterFood.forEachIndexed { index, f ->
+                if (!f.alive || f.eatingTimer > 0) return@forEachIndexed
+                val (fw, fh) = sizeOf(f.species)
+                val cx = f.x + fw / 2f
+                val cy = f.y + fh / 2f
+                val distance = hypot(cx - item.x, cy - item.y)
+                val eatRadius = speciesProfile(f.species).eatRadius
+                if (distance < eatRadius && distance < bestDistance) {
+                    bestDistance = distance
+                    eaterIndex = index
+                }
+            }
+            if (eaterIndex >= 0) {
+                val eater = fishAfterFood[eaterIndex]
+                fishAfterFood[eaterIndex] = eater.copy(
+                    velocityX = eater.velocityX * 0.2f,
+                    velocityY = eater.velocityY * 0.2f,
+                    eatingTimer = TethysConfig.EATING_FRAMES
+                )
+                foodAfterFish.removeAt(foodIndex)
+            } else {
+                foodIndex++
+            }
+        }
+
         var eatenCount = 0
-        val collided = moved.map { f ->
+        val collided = fishAfterFood.map { f ->
             if (!f.alive) return@map f
-            if (x < f.x + TethysConfig.FISH_W && x + tw > f.x &&
-                y < f.y + TethysConfig.FISH_H && y + th > f.y
+            val (fw, fh) = sizeOf(f.species)
+            if (x < f.x + fw && x + tw > f.x &&
+                y < f.y + fh && y + th > f.y
             ) {
                 eatenCount++
-                f.copy(alive = false, respawnTimer = TethysConfig.RESPAWN_DELAY_FRAMES, panicTimer = 0)
+                f.copy(alive = false, respawnTimer = TethysConfig.RESPAWN_DELAY_FRAMES, panicTimer = 0, puffedTimer = 0)
             } else {
                 f
             }
         }
 
         val totalFishEaten = s.totalFishEaten + eatenCount
+        if (ateFood) {
+            hunger = (hunger + TethysConfig.FOOD_HUNGER_GAIN).coerceAtMost(TethysConfig.NEED_MAX)
+            joy = (joy + TethysConfig.FOOD_JOY_GAIN).coerceAtMost(TethysConfig.NEED_MAX)
+        }
         if (eatenCount > 0) {
-            store.save(AquariumProgress(totalFishEaten, s.themeIndex))
+            hunger = (hunger + TethysConfig.FISH_HUNGER_GAIN).coerceAtMost(TethysConfig.NEED_MAX)
+            joy = (joy + TethysConfig.FISH_JOY_GAIN).coerceAtMost(TethysConfig.NEED_MAX)
         }
 
         val bitingTimer = when {
@@ -161,6 +365,245 @@ class TethysViewModel(private val store: AquariumStore) {
             else -> (s.bitingTimer - 1f).coerceAtLeast(0f)
         }
 
+        val bubbles = nextBubbles(s, frame)
+
+        val mood = resolveMood(s.mood, hunger, joy, energy)
+        var thought = s.thought
+        var thoughtTimer = (s.thoughtTimer - 1).coerceAtLeast(0)
+        var thoughtCooldown = (s.thoughtCooldown - 1).coerceAtLeast(0)
+        if (thoughtTimer == 0) thought = null
+        if (mood != s.mood) {
+            thought = thoughtFor(mood)
+            thoughtTimer = if (thought != null) TethysConfig.THOUGHT_DURATION_FRAMES else 0
+            thoughtCooldown = TethysConfig.THOUGHT_COOLDOWN_FRAMES
+        } else if (thought == null && thoughtCooldown == 0) {
+            val recurring = thoughtFor(mood)
+            if (recurring != null) {
+                thought = recurring
+                thoughtTimer = TethysConfig.THOUGHT_DURATION_FRAMES
+                thoughtCooldown = TethysConfig.THOUGHT_COOLDOWN_FRAMES
+            }
+        }
+
+        needsSaveAccumulatorMs += elapsedMs
+        val shouldPersist = eatenCount > 0 || ateFood || mood != s.mood ||
+            needsSaveAccumulatorMs >= TethysConfig.NEEDS_SAVE_INTERVAL_MS
+        if (shouldPersist) {
+            needsSaveAccumulatorMs = 0L
+            store.save(
+                AquariumProgress(
+                    totalFishEaten = totalFishEaten,
+                    themeIndex = s.themeIndex,
+                    hunger = hunger,
+                    joy = joy,
+                    energy = energy,
+                    bornAtMillis = s.bornAtMillis,
+                    savedAtMillis = now,
+                    loreSeen = s.loreSeen
+                )
+            )
+        }
+
+        _uiState.value = s.copy(
+            sharkX = x,
+            sharkY = y,
+            velocityX = vx,
+            velocityY = vy,
+            frameCount = frame,
+            fish = collided,
+            food = foodAfterFish,
+            bubbles = bubbles,
+            bitingTimer = bitingTimer,
+            totalFishEaten = totalFishEaten,
+            hunger = hunger,
+            joy = joy,
+            energy = energy,
+            mood = mood,
+            thought = thought,
+            thoughtTimer = thoughtTimer,
+            thoughtCooldown = thoughtCooldown,
+            petCooldown = (s.petCooldown - 1).coerceAtLeast(0)
+        )
+    }
+
+    private fun steerFish(
+        f: FishState,
+        allFish: List<FishState>,
+        food: List<FoodState>,
+        sharkCenterX: Float,
+        sharkCenterY: Float,
+        fleeRadius: Float
+    ): FishState {
+        val profile = speciesProfile(f.species)
+        val (fw, fh) = sizeOf(f.species)
+        var fvx = f.velocityX
+        var fvy = f.velocityY
+        val cx = f.x + fw / 2f
+        val cy = f.y + fh / 2f
+
+        var puffedTimer = f.puffedTimer
+        var eatingTimer = (f.eatingTimer - 1).coerceAtLeast(0)
+        var wanderTimer = f.wanderTimer - 1
+
+        val sharkDx = cx - sharkCenterX
+        val sharkDy = cy - sharkCenterY
+        val sharkDist = hypot(sharkDx, sharkDy)
+        if (sharkDist < fleeRadius && sharkDist > 0.001f) {
+            val strength = (1f - sharkDist / fleeRadius) * profile.fleeAccel
+            fvx += sharkDx / sharkDist * strength
+            fvy += sharkDy / sharkDist * strength
+            if (f.species == FishSpecies.PUFFER) {
+                puffedTimer = TethysConfig.PUFF_DURATION_FRAMES
+            }
+        }
+
+        if (eatingTimer <= 0) {
+            val foodTarget = food.minByOrNull { d2(cx, cy, it.x, it.y) }
+            if (foodTarget != null) {
+                val foodDx = foodTarget.x - cx
+                val foodDy = foodTarget.y - cy
+                val foodDist = hypot(foodDx, foodDy)
+                if (foodDist < profile.seekRadius && foodDist > 0.001f) {
+                    fvx += foodDx / foodDist * TethysConfig.FISH_SEEK_ACCEL
+                    fvy += foodDy / foodDist * TethysConfig.FISH_SEEK_ACCEL
+                }
+            }
+        } else {
+            fvx *= 0.85f
+            fvy *= 0.85f
+        }
+
+        var separationX = 0f
+        var separationY = 0f
+        var cohesionX = 0f
+        var cohesionY = 0f
+        var alignmentX = 0f
+        var alignmentY = 0f
+        var neighbors = 0
+        for (other in allFish) {
+            if (other === f || !other.alive) continue
+            val (ofw, ofh) = sizeOf(other.species)
+            val ox = other.x + ofw / 2f
+            val oy = other.y + ofh / 2f
+            val dist = hypot(cx - ox, cy - oy)
+            if (dist < TethysConfig.SCHOOL_RADIUS && dist > 0.001f) {
+                neighbors++
+                cohesionX += ox
+                cohesionY += oy
+                alignmentX += other.velocityX
+                alignmentY += other.velocityY
+                if (dist < TethysConfig.SCHOOL_RADIUS * 0.4f) {
+                    separationX += (cx - ox) / dist
+                    separationY += (cy - oy) / dist
+                }
+            }
+        }
+        if (neighbors > 0) {
+            cohesionX = cohesionX / neighbors - cx
+            cohesionY = cohesionY / neighbors - cy
+            val weight = profile.schooling
+            fvx += (cohesionX * TethysConfig.SCHOOL_COHESION +
+                separationX * TethysConfig.SCHOOL_SEPARATION +
+                (alignmentX / neighbors) * TethysConfig.SCHOOL_ALIGNMENT) * weight
+            fvy += (cohesionY * TethysConfig.SCHOOL_COHESION +
+                separationY * TethysConfig.SCHOOL_SEPARATION +
+                (alignmentY / neighbors) * TethysConfig.SCHOOL_ALIGNMENT) * weight
+        }
+
+        if (wanderTimer <= 0) {
+            val angle = Random.nextFloat() * 6.2832f
+            val strength = TethysConfig.WANDER_ACCEL * (profile.speedMax + 0.3f)
+            fvx += cos(angle) * strength
+            fvy += sin(angle) * strength
+            wanderTimer = Random.nextInt(TethysConfig.WANDER_INTERVAL_MIN, TethysConfig.WANDER_INTERVAL_MAX)
+        }
+
+        val speed = hypot(fvx, fvy)
+        val maxSpeed = if (f.panicTimer > 0) {
+            profile.speedMax * TethysConfig.PANIC_SPEED_MULT
+        } else {
+            profile.speedMax
+        }
+        if (speed > maxSpeed) {
+            fvx = fvx / speed * maxSpeed
+            fvy = fvy / speed * maxSpeed
+        }
+
+        var fx = f.x + fvx
+        var fy = f.y + fvy
+        if (fx + fw > maxWidthPx || fx < 0f) fvx = -fvx
+        if (fy + fh > maxHeightPx || fy < 0f) fvy = -fvy
+
+        return f.copy(
+            x = fx,
+            y = fy,
+            velocityX = fvx,
+            velocityY = fvy,
+            panicTimer = (f.panicTimer - 1).coerceAtLeast(0),
+            puffedTimer = (puffedTimer - 1).coerceAtLeast(0),
+            eatingTimer = eatingTimer,
+            wanderTimer = wanderTimer
+        )
+    }
+
+    fun tap(x: Float, y: Float) {
+        val s = _uiState.value
+        when (s.eggPhase) {
+            EggPhase.INTACT -> {
+                val pad = TethysConfig.EGG_HITBOX_PADDING
+                val hit = x >= s.eggX - pad && x <= s.eggX + s.eggWidth + pad &&
+                    y >= s.eggY - pad && y <= s.eggY + s.eggHeight + pad
+                if (hit) {
+                    _uiState.value = s.copy(
+                        eggPhase = EggPhase.CRACKING,
+                        crackTimer = TethysConfig.CRACK_DURATION_FRAMES,
+                        hasInteracted = true
+                    )
+                }
+            }
+            EggPhase.CRACKING -> Unit
+            EggPhase.HATCHED -> handleAliveTap(x, y, s)
+        }
+    }
+
+    private fun handleAliveTap(x: Float, y: Float, s: TethysUiState) {
+        val tw = s.textSize.width.toFloat()
+        val th = s.textSize.height.toFloat()
+
+        if (x >= s.sharkX && x <= s.sharkX + tw && y >= s.sharkY && y <= s.sharkY + th) {
+            petShark()
+            return
+        }
+
+        val fishHit = s.fish.any { f ->
+            if (!f.alive) return@any false
+            val (fw, fh) = sizeOf(f.species)
+            x >= f.x - 4f && x <= f.x + fw + 4f &&
+                y >= f.y - 4f && y <= f.y + fh + 4f
+        }
+        if (fishHit) {
+            scareFishAt(x, y)
+            return
+        }
+
+        dropFood(x, y)
+    }
+
+    private fun completeHatch(s: TethysUiState) {
+        val bornAt = nowMillis()
+        val hatched = s.copy(
+            eggPhase = EggPhase.HATCHED,
+            crackTimer = 0,
+            bornAtMillis = bornAt,
+            bitingTimer = TethysConfig.BITE_DURATION_FRAMES.toFloat(),
+            hasInteracted = true
+        )
+        _uiState.value = hatched
+        initializeWorld()
+        persist(hatched)
+    }
+
+    private fun nextBubbles(s: TethysUiState, frame: Float): List<BubbleState> {
         var bubbles = s.bubbles.mapNotNull { b ->
             val ny = b.y - b.speed
             if (ny < -12f) {
@@ -179,131 +622,7 @@ class TethysViewModel(private val store: AquariumStore) {
                     Random.nextFloat() * (TethysConfig.BUBBLE_SPEED_MAX - TethysConfig.BUBBLE_SPEED_MIN)
             )
         }
-
-        _uiState.value = s.copy(
-            sharkX = x,
-            sharkY = y,
-            velocityX = vx,
-            velocityY = vy,
-            frameCount = frame,
-            fish = collided,
-            food = remainingFood,
-            bubbles = bubbles,
-            bitingTimer = bitingTimer,
-            totalFishEaten = totalFishEaten
-        )
-    }
-
-    private fun steerFish(
-        f: FishState,
-        allFish: List<FishState>,
-        food: List<FoodState>,
-        sharkCenterX: Float,
-        sharkCenterY: Float,
-        fleeRadius: Float
-    ): FishState {
-        var fvx = f.velocityX
-        var fvy = f.velocityY
-        val cx = f.x + TethysConfig.FISH_W / 2f
-        val cy = f.y + TethysConfig.FISH_H / 2f
-
-        val sharkDx = cx - sharkCenterX
-        val sharkDy = cy - sharkCenterY
-        val sharkDist = hypot(sharkDx, sharkDy)
-        if (sharkDist < fleeRadius && sharkDist > 0.001f) {
-            val strength = (1f - sharkDist / fleeRadius) * TethysConfig.FLEE_ACCEL
-            fvx += sharkDx / sharkDist * strength
-            fvy += sharkDy / sharkDist * strength
-        }
-
-        val foodTarget = food.minByOrNull { d2(cx, cy, it.x, it.y) }
-        if (foodTarget != null) {
-            val foodDx = foodTarget.x - cx
-            val foodDy = foodTarget.y - cy
-            val foodDist = hypot(foodDx, foodDy)
-            if (foodDist < TethysConfig.FISH_SEEK_RADIUS && foodDist > 0.001f) {
-                fvx += foodDx / foodDist * TethysConfig.FISH_SEEK_ACCEL
-                fvy += foodDy / foodDist * TethysConfig.FISH_SEEK_ACCEL
-            }
-        }
-
-        var separationX = 0f
-        var separationY = 0f
-        var cohesionX = 0f
-        var cohesionY = 0f
-        var alignmentX = 0f
-        var alignmentY = 0f
-        var neighbors = 0
-        for (other in allFish) {
-            if (other === f || !other.alive) continue
-            val ox = other.x + TethysConfig.FISH_W / 2f
-            val oy = other.y + TethysConfig.FISH_H / 2f
-            val dist = hypot(cx - ox, cy - oy)
-            if (dist < TethysConfig.SCHOOL_RADIUS && dist > 0.001f) {
-                neighbors++
-                cohesionX += ox
-                cohesionY += oy
-                alignmentX += other.velocityX
-                alignmentY += other.velocityY
-                if (dist < TethysConfig.SCHOOL_RADIUS * 0.4f) {
-                    separationX += (cx - ox) / dist
-                    separationY += (cy - oy) / dist
-                }
-            }
-        }
-        if (neighbors > 0) {
-            cohesionX = cohesionX / neighbors - cx
-            cohesionY = cohesionY / neighbors - cy
-            fvx += cohesionX * TethysConfig.SCHOOL_COHESION +
-                separationX * TethysConfig.SCHOOL_SEPARATION +
-                (alignmentX / neighbors) * TethysConfig.SCHOOL_ALIGNMENT
-            fvy += cohesionY * TethysConfig.SCHOOL_COHESION +
-                separationY * TethysConfig.SCHOOL_SEPARATION +
-                (alignmentY / neighbors) * TethysConfig.SCHOOL_ALIGNMENT
-        }
-
-        val speed = hypot(fvx, fvy)
-        val maxSpeed = if (f.panicTimer > 0) TethysConfig.FLEE_MAX_SPEED else TethysConfig.FISH_MAX_SPEED
-        if (speed > maxSpeed) {
-            fvx = fvx / speed * maxSpeed
-            fvy = fvy / speed * maxSpeed
-        }
-
-        var fx = f.x + fvx
-        var fy = f.y + fvy
-        if (fx + TethysConfig.FISH_W > maxWidthPx || fx < 0f) fvx = -fvx
-        if (fy + TethysConfig.FISH_H > maxHeightPx || fy < 0f) fvy = -fvy
-
-        return f.copy(
-            x = fx,
-            y = fy,
-            velocityX = fvx,
-            velocityY = fvy,
-            panicTimer = (f.panicTimer - 1).coerceAtLeast(0)
-        )
-    }
-
-    fun tap(x: Float, y: Float) {
-        val s = _uiState.value
-        val tw = s.textSize.width.toFloat()
-        val th = s.textSize.height.toFloat()
-
-        if (x >= s.sharkX && x <= s.sharkX + tw && y >= s.sharkY && y <= s.sharkY + th) {
-            bite()
-            return
-        }
-
-        val fishHit = s.fish.any { f ->
-            f.alive &&
-                x >= f.x - 4f && x <= f.x + TethysConfig.FISH_W + 4f &&
-                y >= f.y - 4f && y <= f.y + TethysConfig.FISH_H + 4f
-        }
-        if (fishHit) {
-            scareFishAt(x, y)
-            return
-        }
-
-        dropFood(x, y)
+        return bubbles
     }
 
     fun bite() {
@@ -312,28 +631,37 @@ class TethysViewModel(private val store: AquariumStore) {
 
     fun dropFood(x: Float, y: Float) {
         val s = _uiState.value
-        val food = (s.food + FoodState(x, y, s.frameCount))
-            .takeLast(TethysConfig.MAX_FOOD)
+        val food = (s.food + FoodState(
+            x = x.coerceIn(0f, maxWidthPx),
+            y = y.coerceIn(0f, maxHeightPx),
+            spawnFrame = s.frameCount
+        )).takeLast(TethysConfig.MAX_FOOD)
         _uiState.value = s.copy(food = food, hasInteracted = true)
     }
 
     fun scareFishAt(x: Float, y: Float) {
         val s = _uiState.value
         val updated = s.fish.map { f ->
-            val hit = f.alive &&
-                x >= f.x - 4f && x <= f.x + TethysConfig.FISH_W + 4f &&
-                y >= f.y - 4f && y <= f.y + TethysConfig.FISH_H + 4f
+            if (!f.alive) return@map f
+            val (fw, fh) = sizeOf(f.species)
+            val hit = x >= f.x - 4f && x <= f.x + fw + 4f &&
+                y >= f.y - 4f && y <= f.y + fh + 4f
             if (!hit) return@map f
 
-            val cx = f.x + TethysConfig.FISH_W / 2f
-            val cy = f.y + TethysConfig.FISH_H / 2f
+            val cx = f.x + fw / 2f
+            val cy = f.y + fh / 2f
             val dx = cx - x
             val dy = cy - y
             val len = hypot(dx, dy).coerceAtLeast(1f)
             f.copy(
                 velocityX = f.velocityX + dx / len * 1.6f,
                 velocityY = f.velocityY + dy / len * 1.6f,
-                panicTimer = TethysConfig.PANIC_FRAMES
+                panicTimer = TethysConfig.PANIC_FRAMES,
+                puffedTimer = if (f.species == FishSpecies.PUFFER) {
+                    TethysConfig.PUFF_DURATION_FRAMES
+                } else {
+                    f.puffedTimer
+                }
             )
         }
         _uiState.value = s.copy(fish = updated, hasInteracted = true)
@@ -381,24 +709,164 @@ class TethysViewModel(private val store: AquariumStore) {
         )
     }
 
+    fun petShark() {
+        val s = _uiState.value
+        if (s.petCooldown > 0) {
+            bite()
+            return
+        }
+        val joy = (s.joy + TethysConfig.PET_JOY_GAIN).coerceAtMost(TethysConfig.NEED_MAX)
+        val energy = (s.energy + TethysConfig.PET_ENERGY_GAIN).coerceAtMost(TethysConfig.NEED_MAX)
+        val updated = s.copy(
+            joy = joy,
+            energy = energy,
+            mood = resolveMood(s.mood, s.hunger, joy, energy),
+            petCooldown = TethysConfig.PET_COOLDOWN_FRAMES,
+            bitingTimer = TethysConfig.BITE_DURATION_FRAMES.toFloat(),
+            thought = "\u2665\uFE0E",
+            thoughtTimer = TethysConfig.THOUGHT_DURATION_FRAMES,
+            hasInteracted = true
+        )
+        _uiState.value = updated
+        persist(updated)
+    }
+
+    private fun persist(s: TethysUiState) {
+        store.save(
+            AquariumProgress(
+                totalFishEaten = s.totalFishEaten,
+                themeIndex = s.themeIndex,
+                hunger = s.hunger,
+                joy = s.joy,
+                energy = s.energy,
+                bornAtMillis = s.bornAtMillis,
+                savedAtMillis = nowMillis(),
+                loreSeen = s.loreSeen
+            )
+        )
+    }
+
+    fun currentProgress(): AquariumProgress {
+        val s = _uiState.value
+        return AquariumProgress(
+            totalFishEaten = s.totalFishEaten,
+            themeIndex = s.themeIndex,
+            hunger = s.hunger,
+            joy = s.joy,
+            energy = s.energy,
+            bornAtMillis = s.bornAtMillis,
+            savedAtMillis = nowMillis(),
+            loreSeen = s.loreSeen
+        )
+    }
+
+    fun restoreProgress(progress: AquariumProgress) {
+        val s = _uiState.value
+        val hatched = progress.bornAtMillis > 0L
+        val updated = s.copy(
+            totalFishEaten = progress.totalFishEaten,
+            themeIndex = progress.themeIndex,
+            hunger = progress.hunger,
+            joy = progress.joy,
+            energy = progress.energy,
+            bornAtMillis = if (hatched) progress.bornAtMillis else 0L,
+            eggPhase = if (hatched) EggPhase.HATCHED else EggPhase.INTACT,
+            crackTimer = 0,
+            mood = resolveMood(SharkMood.HAPPY, progress.hunger, progress.joy, progress.energy),
+            thought = null,
+            thoughtTimer = 0,
+            loreSeen = progress.loreSeen.coerceIn(
+                0,
+                unlockedLoreCount(progress.totalFishEaten)
+            )
+        )
+        _uiState.value = updated
+        if (hatched) {
+            initializeWorld()
+        } else {
+            clearWorld()
+        }
+        persist(updated)
+    }
+
+    fun markLoreSeen() {
+        val s = _uiState.value
+        val unlocked = unlockedLoreCount(s.totalFishEaten)
+        if (s.loreSeen >= unlocked) return
+        val updated = s.copy(loreSeen = unlocked)
+        _uiState.value = updated
+        persist(updated)
+    }
+
+    private fun resolveMood(
+        previous: SharkMood,
+        hunger: Float,
+        joy: Float,
+        energy: Float
+    ): SharkMood {
+        val sleepy = if (previous == SharkMood.SLEEPY) {
+            energy < TethysConfig.SLEEPY_EXIT
+        } else {
+            energy <= TethysConfig.SLEEPY_ENTER
+        }
+        if (sleepy) return SharkMood.SLEEPY
+
+        val hungry = if (previous == SharkMood.HUNGRY) {
+            hunger < TethysConfig.HUNGRY_EXIT
+        } else {
+            hunger <= TethysConfig.HUNGRY_ENTER
+        }
+        if (hungry) return SharkMood.HUNGRY
+
+        val bored = if (previous == SharkMood.BORED) {
+            joy < TethysConfig.BORED_EXIT
+        } else {
+            joy <= TethysConfig.BORED_ENTER
+        }
+        if (bored) return SharkMood.BORED
+
+        return SharkMood.HAPPY
+    }
+
+    private fun thoughtFor(mood: SharkMood): String? = when (mood) {
+        SharkMood.HUNGRY -> "><>"
+        SharkMood.SLEEPY -> "z z z"
+        SharkMood.BORED -> "?"
+        SharkMood.HAPPY -> null
+    }
+
     fun cycleTheme() {
         val s = _uiState.value
         val next = (s.themeIndex + 1) % TethysConfig.THEME_COUNT
-        _uiState.value = s.copy(themeIndex = next, hasInteracted = true)
-        store.save(AquariumProgress(s.totalFishEaten, next))
+        val updated = s.copy(themeIndex = next, hasInteracted = true)
+        _uiState.value = updated
+        persist(updated)
     }
 
     fun updateTextSize(size: IntSize) {
         _uiState.value = _uiState.value.copy(textSize = size)
     }
 
-    private fun newFish(x: Float, y: Float) = FishState(
-        x = x,
-        y = y,
-        velocityX = -(0.6f + Random.nextFloat() * 0.6f),
-        velocityY = (Random.nextFloat() - 0.5f) * 0.4f,
-        alive = true
-    )
+    private fun newFish(species: FishSpecies, x: Float, y: Float): FishState {
+        val profile = speciesProfile(species)
+        val speed = profile.speedMin + Random.nextFloat() * (profile.speedMax - profile.speedMin)
+        val direction = if (Random.nextBoolean()) -1f else 1f
+        return FishState(
+            species = species,
+            x = x,
+            y = y,
+            velocityX = speed * direction,
+            velocityY = (Random.nextFloat() - 0.5f) * 0.3f,
+            alive = true,
+            wanderTimer = Random.nextInt(
+                TethysConfig.WANDER_INTERVAL_MIN,
+                TethysConfig.WANDER_INTERVAL_MAX
+            )
+        )
+    }
+
+    private fun sizeOf(species: FishSpecies): Pair<Float, Float> =
+        speciesSizes[species] ?: (40f to 24f)
 
     private fun d2(x1: Float, y1: Float, x2: Float, y2: Float): Float {
         val dx = x1 - x2
