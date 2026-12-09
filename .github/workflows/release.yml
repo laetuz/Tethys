@@ -58,15 +58,18 @@ jobs:
             echo "keyPassword=$KEY_PASSWORD"
           } > keystore.properties
 
-      - name: Build phone APK
+      - name: Compute version codes
         env:
-          CI_VERSION_CODE: ${{ github.run_number + 100000 }}
-        run: ./gradlew composeApp:assembleDebugRelease
+          RUN_NUMBER: ${{ github.run_number }}
+        run: |
+          echo "APP_VERSION_CODE=$((RUN_NUMBER + 100000))" >> "$GITHUB_ENV"
+          echo "WATCH_FACE_VERSION_CODE=$((RUN_NUMBER + 200000))" >> "$GITHUB_ENV"
+
+      - name: Build phone APK
+        run: CI_VERSION_CODE=$APP_VERSION_CODE ./gradlew composeApp:assembleDebugRelease
 
       - name: Build Watch Face APK
-        env:
-          CI_VERSION_CODE: ${{ github.run_number + 200000 }}
-        run: ./gradlew :watchFaceApp:assembleDebugRelease
+        run: CI_VERSION_CODE=$WATCH_FACE_VERSION_CODE ./gradlew :watchFaceApp:assembleDebugRelease
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4
