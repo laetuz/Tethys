@@ -3,7 +3,8 @@ package id.neotica.tethys.feature.tethys
 enum class FishSpecies {
     MINNOW,
     TUNA,
-    PUFFER
+    PUFFER,
+    ANGLER
 }
 
 data class SpeciesProfile(
@@ -44,10 +45,20 @@ fun speciesProfile(species: FishSpecies): SpeciesProfile = when (species) {
         eatRadius = 22f,
         schooling = 0.2f
     )
+    FishSpecies.ANGLER -> SpeciesProfile(
+        fontSizeSp = 10f,
+        speedMin = 0.15f,
+        speedMax = 0.3f,
+        fleeAccel = 0.03f,
+        seekRadius = 120f,
+        eatRadius = 28f,
+        schooling = 0f
+    )
 }
 
 val fishSpawnSlots: List<FishSpecies> = buildList {
-    repeat(7) { add(FishSpecies.MINNOW) }
+    repeat(6) { add(FishSpecies.MINNOW) }
     repeat(3) { add(FishSpecies.TUNA) }
     repeat(2) { add(FishSpecies.PUFFER) }
+    add(FishSpecies.ANGLER)
 }

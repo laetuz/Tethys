@@ -14,6 +14,7 @@ fun encodeAquariumProgress(progress: AquariumProgress): String = buildString {
     append(";en=").append(progress.energy)
     append(";b=").append(progress.bornAtMillis)
     append(";ls=").append(progress.loreSeen)
+    append(";rb=").append(progress.reefBest)
 }
 
 fun decodeAquariumProgress(code: String): AquariumProgress? {
@@ -34,6 +35,7 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
     val energy = fields["en"]?.toFloatOrNull() ?: return null
     val born = fields["b"]?.toLongOrNull() ?: 0L
     val loreSeen = (fields["ls"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
+    val reefBest = (fields["rb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     if (fish < 0) return null
 
     return AquariumProgress(
@@ -44,6 +46,7 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
         energy = energy.coerceIn(0f, 100f),
         bornAtMillis = born.coerceAtLeast(0L),
         savedAtMillis = nowMillis(),
-        loreSeen = loreSeen
+        loreSeen = loreSeen,
+        reefBest = reefBest
     )
 }

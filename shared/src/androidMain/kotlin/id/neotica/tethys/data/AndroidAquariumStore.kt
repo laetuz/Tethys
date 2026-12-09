@@ -13,7 +13,8 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         energy = prefs.getFloat(KEY_ENERGY, 80f),
         bornAtMillis = prefs.getLong(KEY_BORN_AT, 0L),
         savedAtMillis = prefs.getLong(KEY_SAVED_AT, 0L),
-        loreSeen = prefs.getInt(KEY_LORE_SEEN, 0)
+        loreSeen = prefs.getInt(KEY_LORE_SEEN, 0),
+        reefBest = prefs.getInt(KEY_REEF_BEST, 0)
     )
 
     override fun save(progress: AquariumProgress) {
@@ -26,6 +27,7 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
             .putLong(KEY_BORN_AT, progress.bornAtMillis)
             .putLong(KEY_SAVED_AT, progress.savedAtMillis)
             .putInt(KEY_LORE_SEEN, progress.loreSeen)
+            .putInt(KEY_REEF_BEST, progress.reefBest)
             .apply()
     }
 
@@ -38,5 +40,6 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         const val KEY_BORN_AT = "born_at_millis"
         const val KEY_SAVED_AT = "saved_at_millis"
         const val KEY_LORE_SEEN = "lore_seen"
+        const val KEY_REEF_BEST = "reef_best"
     }
 }

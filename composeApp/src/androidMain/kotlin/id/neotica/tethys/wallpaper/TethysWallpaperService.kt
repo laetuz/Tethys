@@ -110,9 +110,13 @@ class TethysWallpaperService : WallpaperService() {
                 var maxLines = 1
                 for (facingRight in booleanArrayOf(false, true)) {
                     for (puffed in booleanArrayOf(false, true)) {
-                        val lines = fishArt(species, facingRight, puffed).lines()
-                        maxLines = maxOf(maxLines, lines.size)
-                        for (line in lines) maxWidth = maxOf(maxWidth, paint.measureText(line))
+                        for (lureOn in booleanArrayOf(false, true)) {
+                            val lines = fishArt(species, facingRight, puffed, lureOn).lines()
+                            maxLines = maxOf(maxLines, lines.size)
+                            for (line in lines) {
+                                maxWidth = maxOf(maxWidth, paint.measureText(line))
+                            }
+                        }
                     }
                 }
                 sizes[species] = maxWidth to paint.fontSpacing * maxLines
@@ -182,7 +186,12 @@ class TethysWallpaperService : WallpaperService() {
                     paint.textSize = speciesProfile(fish.species).fontSizeSp * scaledDensity
                     drawTextArt(
                         canvas,
-                        fishArt(fish.species, fish.velocityX > 0, fish.puffedTimer > 0),
+                        fishArt(
+                            fish.species,
+                            fish.velocityX > 0,
+                            fish.puffedTimer > 0,
+                            (state.frameCount / 30f).toInt() % 2 == 0
+                        ),
                         fish.x,
                         fish.y,
                         colors.fishColor(fish.species).toArgb()

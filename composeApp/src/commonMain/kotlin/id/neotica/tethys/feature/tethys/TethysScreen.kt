@@ -57,6 +57,7 @@ import id.neotica.tethys.ui.screen.characters.eggArt
 import id.neotica.tethys.ui.screen.characters.eggMeasureArts
 import id.neotica.tethys.ui.screen.characters.fishArt
 import id.neotica.tethys.ui.theme.aquariumColors
+import id.neotica.tethys.ui.theme.aquariumThemeName
 import id.neotica.tethys.utils.nowMillis
 import kotlin.math.sin
 import kotlinx.coroutines.isActive
@@ -76,6 +77,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
     var isFullscreen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf<AquariumPanel?>(null) }
+    var activeGame by remember { mutableStateOf(false) }
     val unlockedLore = unlockedLoreCount(state.totalFishEaten)
     val hasUnseenLore = state.eggPhase == EggPhase.HATCHED && unlockedLore > state.loreSeen
 
@@ -98,12 +100,15 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 fontSize = profile.fontSizeSp.sp,
                 lineHeight = profile.fontSizeSp.sp
             )
-            val arts = listOf(
-                fishArt(species, facingRight = false, puffed = false),
-                fishArt(species, facingRight = true, puffed = false),
-                fishArt(species, facingRight = false, puffed = true),
-                fishArt(species, facingRight = true, puffed = true)
-            )
+            val arts = buildList {
+                for (facingRight in booleanArrayOf(false, true)) {
+                    for (puffed in booleanArrayOf(false, true)) {
+                        for (lureOn in booleanArrayOf(false, true)) {
+                            add(fishArt(species, facingRight, puffed, lureOn))
+                        }
+                    }
+                }
+            }
             val measured = arts.map { textMeasurer.measure(AnnotatedString(it), style) }
             measured.maxOf { it.size.width }.toFloat() to
                 measured.maxOf { it.size.height }.toFloat()
@@ -155,7 +160,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         LaunchedEffect(Unit) {
             while (isActive) {
                 withFrameNanos { _ ->
-                    viewModel.tick()
+                    if (!activeGame) viewModel.tick()
                 }
             }
         }
@@ -196,7 +201,8 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     y = fish.y,
                     velocityX = fish.velocityX,
                     puffed = fish.puffedTimer > 0,
-                    color = colors.fishColor(fish.species)
+                    color = colors.fishColor(fish.species),
+                    lureOn = (state.frameCount / 30f).toInt() % 2 == 0
                 )
             }
         }
@@ -247,7 +253,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             )
         }
 
-        if (!isFullscreen && state.eggPhase == EggPhase.HATCHED) {
+        if (!isFullscreen && !activeGame && state.eggPhase == EggPhase.HATCHED) {
             val heartCount = (state.joy / 20f).toInt().coerceIn(0, 5)
             val hearts = buildString {
                 repeat(5) { index ->
@@ -277,12 +283,12 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             )
         }
 
-        if (!state.hasInteracted && !isFullscreen && state.eggPhase == EggPhase.HATCHED) {
+        if (!state.hasInteracted && !isFullscreen && !activeGame && state.eggPhase == EggPhase.HATCHED) {
             val hintBottomPadding = with(density) {
                 (dirtHeightPx + bottomInsetPx).toDp()
             } + 16.dp
             Text(
-                text = "tap water to feed · tap shark to pet · tap fish to scare · drag shark · hold to recolor",
+                text = "tap water to feed · tap shark to pet · tap fish to scare · drag shark",
                 color = colors.shark.copy(alpha = 0.45f),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
@@ -300,23 +306,12 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { offset ->
+                            if (activeGame) return@detectTapGestures
                             if (isFullscreen) {
                                 isFullscreen = false
                                 fullscreenController.setFullscreen(false)
                             } else {
                                 viewModel.tap(offset.x, offset.y)
-                            }
-                        },
-                        onLongPress = { _ ->
-                            if (state.eggPhase != EggPhase.HATCHED) {
-                                return@detectTapGestures
-                            }
-                            if (isFullscreen) {
-                                isFullscreen = false
-                                fullscreenController.setFullscreen(false)
-                            } else {
-                                viewModel.cycleTheme()
-                                haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                             }
                         }
                     )
@@ -324,7 +319,9 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { offset ->
-                            if (!isFullscreen && state.eggPhase == EggPhase.HATCHED) {
+                            if (!isFullscreen && !activeGame &&
+                                state.eggPhase == EggPhase.HATCHED
+                            ) {
                                 viewModel.beginDragIfOnShark(offset.x, offset.y)
                             }
                         },
@@ -337,7 +334,9 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 }
         )
 
-        if (!isFullscreen && activePanel == null && state.eggPhase == EggPhase.HATCHED) {
+        if (!isFullscreen && !activeGame && activePanel == null &&
+            state.eggPhase == EggPhase.HATCHED
+        ) {
             val fabBottom = with(density) {
                 (dirtHeightPx + bottomInsetPx).toDp()
             } + 12.dp
@@ -375,6 +374,10 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                             activePanel = AquariumPanel.LORE
                             viewModel.markLoreSeen()
                         },
+                        onMinigames = {
+                            menuOpen = false
+                            activePanel = AquariumPanel.MINIGAMES
+                        },
                         onFullscreen = {
                             menuOpen = false
                             isFullscreen = true
@@ -396,7 +399,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             }
         }
 
-        if (!isFullscreen && state.eggPhase == EggPhase.HATCHED) {
+        if (!isFullscreen && !activeGame && state.eggPhase == EggPhase.HATCHED) {
             when (activePanel) {
                 AquariumPanel.STATS -> StatsPanel(
                     fishEaten = state.totalFishEaten,
@@ -410,14 +413,34 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     colors = colors,
                     onClose = { activePanel = null }
                 )
+                AquariumPanel.MINIGAMES -> MiniGamesPanel(
+                    bestScore = state.reefBest,
+                    colors = colors,
+                    onPlayReefRun = {
+                        activePanel = null
+                        activeGame = true
+                    },
+                    onClose = { activePanel = null }
+                )
                 AquariumPanel.SETTINGS -> SettingsPanel(
                     progressProvider = { viewModel.currentProgress() },
                     onRestore = { viewModel.restoreProgress(it) },
+                    themeLabel = aquariumThemeName(state.themeIndex),
+                    onCycleTheme = { viewModel.cycleTheme() },
                     colors = colors,
                     onClose = { activePanel = null }
                 )
                 null -> Unit
             }
+        }
+
+        if (activeGame) {
+            ReefRunGame(
+                colors = colors,
+                bestScore = state.reefBest,
+                onScore = { viewModel.submitReefScore(it) },
+                onExit = { activeGame = false }
+            )
         }
     }
 }

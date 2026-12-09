@@ -8,7 +8,8 @@ data class AquariumProgress(
     val energy: Float = 80f,
     val bornAtMillis: Long = 0L,
     val savedAtMillis: Long = 0L,
-    val loreSeen: Int = 0
+    val loreSeen: Int = 0,
+    val reefBest: Int = 0
 )
 
 interface AquariumStore {

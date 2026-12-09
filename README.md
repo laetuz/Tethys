@@ -58,10 +58,11 @@
 - **Live wallpaper** — an Android live wallpaper renders the same aquarium (theme, shark, fish, egg) behind your home screen
 - **System menu** — a terminal-style FAB (bottom-right) opens stats (lifetime fish eaten, shark age, level), a deep-sea research lore feed that unlocks by level, locked lore slots, immersive fullscreen, and settings with backup/restore via clipboard code or an Android file export/import
 - **Levels & lore** — eating fish levels up the shark (Lv1–15); milestone logs (Lv 1/3/5/8/12/15) tell a cold research-log story that ends with the observer being recognized. Unseen entries mark the FAB with a dot until read
+- **REEF RUN mini-game** — guide the shark through scrolling coral gaps with taps; your best score is saved
 - **Hungry predator** — chase and eat little fish with AABB collision detection; fish respawn at random edges
-- **Three species** — schooling minnows, solo tuna, and puffers that inflate when startled; fish wander idly, compete with the shark for dropped food, and flee when it approaches
+- **Four species** — schooling minnows, solo tuna, puffers that inflate when startled, and a rare angler fish that lures and hunts minnows (it can be eaten too); fish wander idly, compete with the shark for dropped food, and flee when it approaches
 - **Bite mechanics** — the shark opens its mouth when it catches a fish or when you tap it
-- **Touch aquarium** — tap the water to drop food (the shark chases it and fish are lured), tap a fish to scare it away, drag the shark to steer it, long-press to cycle green/cyan/amber phosphor themes
+- **Touch aquarium** — tap the water to drop food (the shark chases it and fish are lured), tap a fish to scare it away, and drag the shark to steer it; green/cyan/amber colors switch from Settings
 - **Living tank** — fish flee the shark, school together, and seek nearby food; bubbles rise, seaweed sways from a textured dirt floor, and you can plant more
 - **Persistent stats** — fish-eaten count and theme survive relaunches (SharedPreferences on Android, `~/.tethys/aquarium.properties` on desktop)
 - **Braille mirroring** — hand-rolled `mirror()` extension swaps Braille dots to flip the shark left/right

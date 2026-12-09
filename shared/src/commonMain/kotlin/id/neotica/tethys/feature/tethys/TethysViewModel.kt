@@ -62,7 +62,8 @@ class TethysViewModel(private val store: AquariumStore) {
             loreSeen = progress.loreSeen.coerceIn(
                 0,
                 unlockedLoreCount(progress.totalFishEaten)
-            )
+            ),
+            reefBest = progress.reefBest.coerceAtLeast(0)
         )
         lastNeedsCheckMillis = nowMillis()
     }
@@ -341,6 +342,44 @@ class TethysViewModel(private val store: AquariumStore) {
             }
         }
 
+        for (anglerIndex in fishAfterFood.indices) {
+            val hunter = fishAfterFood[anglerIndex]
+            if (!hunter.alive || hunter.species != FishSpecies.ANGLER) continue
+            if (hunter.eatingTimer > 0 || hunter.huntCooldown > 0) continue
+            val (hw, hh) = sizeOf(hunter.species)
+            val hx = hunter.x + hw / 2f
+            val hy = hunter.y + hh / 2f
+            var preyIndex = -1
+            var bestDistance = Float.MAX_VALUE
+            fishAfterFood.forEachIndexed { index, candidate ->
+                if (!candidate.alive || candidate.species != FishSpecies.MINNOW) {
+                    return@forEachIndexed
+                }
+                val (pw, ph) = sizeOf(candidate.species)
+                val distance = hypot(
+                    hx - (candidate.x + pw / 2f),
+                    hy - (candidate.y + ph / 2f)
+                )
+                if (distance < speciesProfile(FishSpecies.ANGLER).eatRadius &&
+                    distance < bestDistance
+                ) {
+                    bestDistance = distance
+                    preyIndex = index
+                }
+            }
+            if (preyIndex >= 0) {
+                val prey = fishAfterFood[preyIndex]
+                fishAfterFood[preyIndex] = prey.copy(
+                    alive = false,
+                    respawnTimer = TethysConfig.RESPAWN_DELAY_FRAMES
+                )
+                fishAfterFood[anglerIndex] = hunter.copy(
+                    eatingTimer = TethysConfig.EATING_FRAMES,
+                    huntCooldown = TethysConfig.ANGLER_DIGEST_FRAMES
+                )
+            }
+        }
+
         var eatenCount = 0
         val collided = fishAfterFood.map { f ->
             if (!f.alive) return@map f
@@ -405,7 +444,8 @@ class TethysViewModel(private val store: AquariumStore) {
                     energy = energy,
                     bornAtMillis = s.bornAtMillis,
                     savedAtMillis = now,
-                    loreSeen = s.loreSeen
+                    loreSeen = s.loreSeen,
+                    reefBest = s.reefBest
                 )
             )
         }
@@ -480,6 +520,28 @@ class TethysViewModel(private val store: AquariumStore) {
             fvy *= 0.85f
         }
 
+        val huntCooldown = (f.huntCooldown - 1).coerceAtLeast(0)
+        if (f.species == FishSpecies.ANGLER && huntCooldown == 0 && eatingTimer <= 0) {
+            val prey = allFish
+                .filter { it.alive && it.species == FishSpecies.MINNOW }
+                .minByOrNull { other ->
+                    val (pw, ph) = sizeOf(other.species)
+                    d2(cx, cy, other.x + pw / 2f, other.y + ph / 2f)
+                }
+            if (prey != null) {
+                val (pw, ph) = sizeOf(prey.species)
+                val preyX = prey.x + pw / 2f
+                val preyY = prey.y + ph / 2f
+                val huntDx = preyX - cx
+                val huntDy = preyY - cy
+                val huntDist = hypot(huntDx, huntDy)
+                if (huntDist < TethysConfig.ANGLER_HUNT_RADIUS && huntDist > 0.001f) {
+                    fvx += huntDx / huntDist * TethysConfig.ANGLER_HUNT_ACCEL
+                    fvy += huntDy / huntDist * TethysConfig.ANGLER_HUNT_ACCEL
+                }
+            }
+        }
+
         var separationX = 0f
         var separationY = 0f
         var cohesionX = 0f
@@ -549,7 +611,8 @@ class TethysViewModel(private val store: AquariumStore) {
             panicTimer = (f.panicTimer - 1).coerceAtLeast(0),
             puffedTimer = (puffedTimer - 1).coerceAtLeast(0),
             eatingTimer = eatingTimer,
-            wanderTimer = wanderTimer
+            wanderTimer = wanderTimer,
+            huntCooldown = huntCooldown
         )
     }
 
@@ -780,7 +843,8 @@ class TethysViewModel(private val store: AquariumStore) {
                 energy = s.energy,
                 bornAtMillis = s.bornAtMillis,
                 savedAtMillis = nowMillis(),
-                loreSeen = s.loreSeen
+                loreSeen = s.loreSeen,
+                reefBest = s.reefBest
             )
         )
     }
@@ -795,7 +859,8 @@ class TethysViewModel(private val store: AquariumStore) {
             energy = s.energy,
             bornAtMillis = s.bornAtMillis,
             savedAtMillis = nowMillis(),
-            loreSeen = s.loreSeen
+            loreSeen = s.loreSeen,
+            reefBest = s.reefBest
         )
     }
 
@@ -817,7 +882,8 @@ class TethysViewModel(private val store: AquariumStore) {
             loreSeen = progress.loreSeen.coerceIn(
                 0,
                 unlockedLoreCount(progress.totalFishEaten)
-            )
+            ),
+            reefBest = progress.reefBest.coerceAtLeast(0)
         )
         _uiState.value = updated
         if (hatched) {
@@ -833,6 +899,14 @@ class TethysViewModel(private val store: AquariumStore) {
         val unlocked = unlockedLoreCount(s.totalFishEaten)
         if (s.loreSeen >= unlocked) return
         val updated = s.copy(loreSeen = unlocked)
+        _uiState.value = updated
+        persist(updated)
+    }
+
+    fun submitReefScore(score: Int) {
+        val s = _uiState.value
+        if (score <= s.reefBest) return
+        val updated = s.copy(reefBest = score)
         _uiState.value = updated
         persist(updated)
     }

@@ -21,7 +21,8 @@ class DesktopAquariumStore(
                 energy = properties.getProperty(KEY_ENERGY)?.toFloatOrNull() ?: 80f,
                 bornAtMillis = properties.getProperty(KEY_BORN_AT)?.toLongOrNull() ?: 0L,
                 savedAtMillis = properties.getProperty(KEY_SAVED_AT)?.toLongOrNull() ?: 0L,
-                loreSeen = properties.getProperty(KEY_LORE_SEEN)?.toIntOrNull() ?: 0
+                loreSeen = properties.getProperty(KEY_LORE_SEEN)?.toIntOrNull() ?: 0,
+                reefBest = properties.getProperty(KEY_REEF_BEST)?.toIntOrNull() ?: 0
             )
         }.getOrDefault(AquariumProgress())
     }
@@ -38,6 +39,7 @@ class DesktopAquariumStore(
                 setProperty(KEY_BORN_AT, progress.bornAtMillis.toString())
                 setProperty(KEY_SAVED_AT, progress.savedAtMillis.toString())
                 setProperty(KEY_LORE_SEEN, progress.loreSeen.toString())
+                setProperty(KEY_REEF_BEST, progress.reefBest.toString())
             }
             file.outputStream().use { properties.store(it, "Tethys aquarium progress") }
         }
@@ -52,5 +54,6 @@ class DesktopAquariumStore(
         const val KEY_BORN_AT = "born_at_millis"
         const val KEY_SAVED_AT = "saved_at_millis"
         const val KEY_LORE_SEEN = "lore_seen"
+        const val KEY_REEF_BEST = "reef_best"
     }
 }

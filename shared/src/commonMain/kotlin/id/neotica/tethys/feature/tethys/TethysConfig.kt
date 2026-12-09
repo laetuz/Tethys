@@ -68,6 +68,10 @@ object TethysConfig {
     const val SCHOOL_COHESION = 0.008f
     const val SCHOOL_ALIGNMENT = 0.02f
 
+    const val ANGLER_HUNT_RADIUS = 260f
+    const val ANGLER_HUNT_ACCEL = 0.03f
+    const val ANGLER_DIGEST_FRAMES = 900
+
     const val BUBBLE_SPAWN_INTERVAL = 24
     const val MAX_BUBBLES = 24
     const val BUBBLE_SPEED_MIN = 0.4f

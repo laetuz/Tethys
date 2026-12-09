@@ -45,6 +45,7 @@ import id.neotica.tethys.ui.theme.AquariumColors
 enum class AquariumPanel {
     STATS,
     LORE,
+    MINIGAMES,
     SETTINGS
 }
 
@@ -100,6 +101,7 @@ fun AquariumMenu(
     loreHasNew: Boolean,
     onStats: () -> Unit,
     onLore: () -> Unit,
+    onMinigames: () -> Unit,
     onFullscreen: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -117,6 +119,7 @@ fun AquariumMenu(
             colors = colors,
             onClick = onLore
         )
+        MenuRow("MINIGAMES", enabled = true, colors = colors, onClick = onMinigames)
         MenuRow("FULLSCREEN", enabled = true, colors = colors, onClick = onFullscreen)
         MenuRow("SETTINGS", enabled = true, colors = colors, onClick = onSettings)
     }
@@ -302,9 +305,47 @@ fun LorePanel(
 }
 
 @Composable
+fun MiniGamesPanel(
+    bestScore: Int,
+    colors: AquariumColors,
+    onPlayReefRun: () -> Unit,
+    onClose: () -> Unit
+) {
+    TerminalPanel(title = "MINIGAMES", colors = colors, onClose = onClose) {
+        ActionRow(
+            label = "REEF RUN",
+            colors = colors,
+            onClick = onPlayReefRun
+        )
+        Text(
+            text = "Guided by taps, the shark swims through coral gaps.",
+            color = colors.shark.copy(alpha = 0.5f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(
+            text = "BEST $bestScore",
+            color = colors.shark.copy(alpha = 0.7f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
+        Text(
+            text = "MORE GAMES SOON",
+            color = colors.shark.copy(alpha = 0.3f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp
+        )
+    }
+}
+
+@Composable
 fun SettingsPanel(
     progressProvider: () -> AquariumProgress,
     onRestore: (AquariumProgress) -> Unit,
+    themeLabel: String,
+    onCycleTheme: () -> Unit,
     colors: AquariumColors,
     onClose: () -> Unit
 ) {
@@ -313,6 +354,19 @@ fun SettingsPanel(
     var message by remember { mutableStateOf<String?>(null) }
 
     TerminalPanel(title = "SETTINGS", colors = colors, onClose = onClose) {
+        Text(
+            text = "DISPLAY",
+            color = colors.shark.copy(alpha = 0.55f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        ActionRow(
+            label = "COLOR: $themeLabel",
+            colors = colors,
+            onClick = onCycleTheme
+        )
+        Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = "DATA BACKUP",
             color = colors.shark.copy(alpha = 0.55f),

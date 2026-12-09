@@ -20,11 +20,17 @@ fun Fish(
     velocityX: Float,
     puffed: Boolean,
     color: Color,
+    lureOn: Boolean = false,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
     val profile = speciesProfile(species)
-    val art = fishArt(species = species, facingRight = velocityX > 0, puffed = puffed)
+    val art = fishArt(
+        species = species,
+        facingRight = velocityX > 0,
+        puffed = puffed,
+        lureOn = lureOn
+    )
 
     Text(
         text = art,
