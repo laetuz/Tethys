@@ -34,18 +34,29 @@ jobs:
       - name: Configure release signing
         env:
           KEYSTORE_BASE64: ${{ secrets.TETHYS_KEYSTORE_BASE64 }}
+          STORE_PASSWORD: ${{ secrets.TETHYS_STORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.TETHYS_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.TETHYS_KEY_PASSWORD }}
         run: |
-          if [ -n "$KEYSTORE_BASE64" ]; then
-            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tethys-release.jks"
-            {
-              echo "storeFile=$RUNNER_TEMP/tethys-release.jks"
-              echo "storePassword=${{ secrets.TETHYS_STORE_PASSWORD }}"
-              echo "keyAlias=${{ secrets.TETHYS_KEY_ALIAS }}"
-              echo "keyPassword=${{ secrets.TETHYS_KEY_PASSWORD }}"
-            } > keystore.properties
-          else
-            echo "No keystore secret configured; falling back to debug signing"
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::No TETHYS_KEYSTORE_BASE64 secret; building with debug signing (APKs will not share the Play upload key)."
+            exit 0
           fi
+          echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tethys-release.jks"
+          if ! keytool -list -keystore "$RUNNER_TEMP/tethys-release.jks" \
+              -storepass "$STORE_PASSWORD" -alias "$KEY_ALIAS" > "$RUNNER_TEMP/keytool.log" 2>&1; then
+            echo "::error::Invalid signing secrets - keytool could not open the keystore. Output:"
+            cat "$RUNNER_TEMP/keytool.log"
+            exit 1
+          fi
+          echo "Keystore verified:"
+          grep -E "PrivateKeyEntry|Certificate fingerprint" "$RUNNER_TEMP/keytool.log" || true
+          {
+            echo "storeFile=$RUNNER_TEMP/tethys-release.jks"
+            echo "storePassword=$STORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > keystore.properties
 
       - name: Build phone APK
         env:
