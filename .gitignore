@@ -18,5 +18,7 @@ local.properties
 /keystore.properties
 /PLAYSTORE.md
 /composeApp/build
-/wearApp/build
 /shared/build
+/watchFaceApp/build
+/composeApp/release/
+/watchFaceApp/release/

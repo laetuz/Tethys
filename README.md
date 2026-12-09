@@ -55,7 +55,7 @@
 - **Hungry predator** — chase and eat little fish with AABB collision detection; fish respawn at random edges
 - **Bite mechanics** — the shark opens its mouth when it catches a fish or when you tap it
 - **Braille mirroring** — hand-rolled `mirror()` extension swaps Braille dots to flip the shark left/right
-- **Watch face** — idle shark with time & battery on Wear OS, dims to ambient mode
+- **Watch face** — idle shark with time, battery & steps on Wear OS (Watch Face Format), turns white and freezes in ambient mode
 - **Three platforms** — single shared codebase targets Android, Desktop JVM, and Wear OS
 
 ## Architecture
@@ -72,10 +72,10 @@ Tethys
 │   ├── androidMain/         # MainActivity, TethysApp (Koin)
 │   └── desktopMain/         # Main.kt (Koin + Compose window)
 │
-└── :wearApp                 # Android-only Wear OS app
+└── :watchFaceApp            # Watch Face Format face (resource-only, no code)
     └── src/main/
-        ├── TethysWatchFaceService  # CanvasRenderer2 watch face
-        └── WatchFaceActivity      # Compose idle preview
+        ├── res/raw/watchface.xml  # Declarative scene, data sources, animation
+        └── res/drawable-nodpi/    # Pre-rendered ASCII shark frames + preview
 ```
 
 **Three modules. One shared core.** All game logic, state management, ASCII art, and themeing live in `:shared`. Platform modules only provide entry points and platform-specific rendering.
@@ -89,11 +89,12 @@ Tethys
 # Desktop
 ./gradlew composeApp:run
 
-# Wear OS
-./gradlew :wearApp:assembleDebug
+# Watch face (APK for sideloading, or AAB for Play)
+./gradlew :watchFaceApp:assembleDebug
+./gradlew :watchFaceApp:bundleRelease
 ```
 
-> **Wear OS note:** The watch face targets SDK 33 to bypass Wear OS 5's Watch Face Format enforcement for programmatic `WatchFaceService` implementations.
+> **Watch face note:** The face is a Watch Face Format v1 document (resource-only, `id.neotica.tethys`), required for Wear OS 5+ pickers and Play installs. Regenerate its ASCII frame assets with `python3 tools/render_shark_frames.py` (requires `pip install pillow matplotlib`).
 
 ## Tech Stack
 
@@ -103,5 +104,5 @@ Tethys
 | UI | Compose Multiplatform 1.11.1 |
 | DI | Koin 4.2.1 |
 | Architecture | MVI (TethysViewModel → TethysUiState → TethysScreen) |
-| Wear renderer | CanvasRenderer2 + Canvas.drawText |
+| Watch face | Watch Face Format v1 (XML + pre-rendered PNG frames) |
 | Build | Gradle + AGP 9.2.1 + KMP plugin |

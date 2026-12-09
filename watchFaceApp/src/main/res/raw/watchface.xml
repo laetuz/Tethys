@@ -1,0 +1,97 @@
+<?xml version="1.0" encoding="utf-8"?>
+<WatchFace width="450" height="450" clipShape="CIRCLE">
+
+    <Metadata key="CLOCK_TYPE" value="DIGITAL" />
+
+    <Scene backgroundColor="#FF000000">
+
+        <!-- ===================== Time (top) ===================== -->
+        <PartText x="0" y="28" width="450" height="72" alpha="255">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="54" weight="NORMAL" slant="NORMAL" color="#FF00FF00">
+                    <Template><![CDATA[%s:%s]]>
+                        <Parameter expression="[HOUR_0_23_Z]" />
+                        <Parameter expression="[MINUTE_Z]" />
+                    </Template>
+                </Font>
+            </Text>
+        </PartText>
+        <PartText x="0" y="28" width="450" height="72" alpha="0">
+            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="54" weight="NORMAL" slant="NORMAL" color="#FFFFFFFF">
+                    <Template><![CDATA[%s:%s]]>
+                        <Parameter expression="[HOUR_0_23_Z]" />
+                        <Parameter expression="[MINUTE_Z]" />
+                    </Template>
+                </Font>
+            </Text>
+        </PartText>
+
+        <!-- ============ Shark (center, swim + bob) ============== -->
+        <Group name="shark_swim" x="0" y="0" width="450" height="450" alpha="255">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Transform target="y" mode="BY"
+                value="abs(([SECOND_MILLISECOND] % 2) - 1) * 8 - 4" />
+            <Condition>
+                <Expressions>
+                    <Expression name="braille_frame_a"><![CDATA[[MILLISECOND] < 500]]></Expression>
+                </Expressions>
+                <Compare expression="braille_frame_a">
+                    <PartImage x="25" y="177" width="400" height="126">
+                        <Image resource="@drawable/shark_frame_1" />
+                    </PartImage>
+                </Compare>
+                <Default>
+                    <PartImage x="25" y="177" width="400" height="126">
+                        <Image resource="@drawable/shark_frame_2" />
+                    </PartImage>
+                </Default>
+            </Condition>
+        </Group>
+        <Group name="shark_swim_ambient" x="0" y="0" width="450" height="450" alpha="0">
+            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Condition>
+                <Expressions>
+                    <Expression name="braille_frame_a"><![CDATA[[MILLISECOND] < 500]]></Expression>
+                </Expressions>
+                <Compare expression="braille_frame_a">
+                    <PartImage x="25" y="177" width="400" height="126">
+                        <Image resource="@drawable/shark_frame_1_ambient" />
+                    </PartImage>
+                </Compare>
+                <Default>
+                    <PartImage x="25" y="177" width="400" height="126">
+                        <Image resource="@drawable/shark_frame_2_ambient" />
+                    </PartImage>
+                </Default>
+            </Condition>
+        </Group>
+
+        <!-- ============ Battery + steps (bottom) ================= -->
+        <PartText x="0" y="370" width="450" height="50" alpha="255">
+            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="30" weight="NORMAL" slant="NORMAL" color="#FF00FF00">
+                    <Template><![CDATA[%d%%  %d]]>
+                        <Parameter expression="[BATTERY_PERCENT]" />
+                        <Parameter expression="[STEP_COUNT]" />
+                    </Template>
+                </Font>
+            </Text>
+        </PartText>
+        <PartText x="0" y="370" width="450" height="50" alpha="0">
+            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Text align="CENTER">
+                <Font family="SYNC_TO_DEVICE" size="30" weight="NORMAL" slant="NORMAL" color="#FFFFFFFF">
+                    <Template><![CDATA[%d%%  %d]]>
+                        <Parameter expression="[BATTERY_PERCENT]" />
+                        <Parameter expression="[STEP_COUNT]" />
+                    </Template>
+                </Font>
+            </Text>
+        </PartText>
+
+    </Scene>
+</WatchFace>

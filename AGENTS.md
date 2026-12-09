@@ -11,8 +11,11 @@ The project is split into three modules:
 *   **`:composeApp`** — KMP application module providing phone and desktop entry points.
     *   *Targets:* `androidTarget` (produces APK) + `jvm("desktop")` (Desktop JVM app).
     *   *Transitive Dependency Quirk:* Even though `:composeApp` depends on `:shared`, KMP's variant resolution model does **not** transitively expose libraries across multiplatform module boundaries. You **must** duplicate explicit `implementation` declarations (such as Koin and Compose dependencies) in `:composeApp/build.gradle.kts`'s sourceSets so they are visible during compilation.
-*   **`:wearApp`** — Android-only Wear OS application (not KMP).
-    *   *Targets:* Android Wear. Depends on `:shared`'s Android AAR output.
+*   **`:watchFaceApp`** — Watch Face Format (WFF) watch face, **resource-only** (`android:hasCode="false"`). This is the Wear OS deliverable of the `id.neotica.tethys` Play listing.
+    *   *Package:* `id.neotica.tethys`. `minSdk = 33` (WFF v1), `targetSdk = 36`, `versionCode = 4`.
+    *   No code, no dependencies. Assets are generated PNGs (see `tools/render_shark_frames.py`).
+    *   *Play rule:* WFF resources must ship in an AAB **separate** from any Wear app logic bundle — the watch face module must never be merged into another app module.
+    *   *Note:* The former `:wearApp` shark activity module was removed; the phone app (`:composeApp`) joins the same listing under the phone form factor later.
 
 ---
 
@@ -21,18 +24,9 @@ The project is split into three modules:
 *   **AGP 9.2.1 Compatibilities:**
     *   KMP's `kotlin.multiplatform` plugin is incompatible with AGP 9.x's new DSL. You **must** keep `android.newDsl=false` in `gradle.properties`.
     *   `android.builtInKotlin=false` is set globally in `gradle.properties` to prevent conflicts between KMP and AGP's built-in Kotlin support.
-*   **Wear OS Kotlin Compilation:**
-    *   Because `android.builtInKotlin=false` is set globally, the `:wearApp` module (despite being non-KMP) **must** explicitly apply the `kotlin-android` (`org.jetbrains.kotlin.android`) plugin to compile Kotlin files into the APK's dex file. Otherwise, you will get a silent `ClassNotFoundException` at runtime.
-*   **JVM Target Alignment:**
-    *   The project is configured for **Java 11** (`JavaVersion.VERSION_11`).
-    *   Kotlin 2.4.x default compilation target is JVM 21. In `:wearApp/build.gradle.kts`, you **must** explicitly constrain the Kotlin compiler target to match Java:
-        ```kotlin
-        kotlin {
-            compilerOptions {
-                jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
-            }
-        }
-        ```
+*   **WFF Gradle Quirks (`:watchFaceApp`):**
+    *   AGP still dexes the generated `R` class even with `hasCode="false"`, and `bundleRelease`/bundletool rejects any dex in a watch face bundle. Keep `isMinifyEnabled = true` for all build types (R8 empties the dex) and `isShrinkResources = false` (the shrinker cannot see WFF-referenced resources).
+    *   `minSdk = 33` is required for WFF; versionCode must stay above whatever was last uploaded to the `id.neotica.tethys` listing.
 
 ---
 
@@ -40,7 +34,7 @@ The project is split into three modules:
 
 *   **Clean Cache:** Clean Gradle configurations and build directories before verifying major structural changes:
     ```bash
-    rm -rf build .gradle composeApp/build composeApp/.gradle shared/build shared/.gradle wearApp/build wearApp/.gradle
+    rm -rf build .gradle composeApp/build composeApp/.gradle shared/build shared/.gradle watchFaceApp/build watchFaceApp/.gradle
     ```
 *   **Build Desktop Target:**
     ```bash
@@ -58,24 +52,24 @@ The project is split into three modules:
     ```bash
     ./gradlew composeApp:bundleRelease
     ```
-*   **Build Wear OS Target:**
+*   **Build Watch Face (WFF) Debug APK:**
     ```bash
-    ./gradlew :wearApp:assembleDebug
+    ./gradlew :watchFaceApp:assembleDebug
     ```
-*   **Build Wear OS `debugRelease` APK (minified + shrunk):**
+*   **Build Watch Face (WFF) Release AAB (Play Store):**
     ```bash
-    ./gradlew :wearApp:assembleDebugRelease
+    ./gradlew :watchFaceApp:bundleRelease
     ```
-*   **Build Wear OS Release AAB (Play Store):**
+*   **Regenerate Watch Face Art Assets** (requires Python 3 + `pip install pillow matplotlib`):
     ```bash
-    ./gradlew :wearApp:bundleRelease
+    python3 tools/render_shark_frames.py
     ```
 *   **Create a Release (GitHub Actions):**
     Push a version tag to trigger the CI/CD pipeline that builds both APKs and publishes a GitHub Release:
     ```bash
     git tag v1.0.0 && git push origin v1.0.0
     ```
-    The workflow is defined in `.github/workflows/release.yml`. It builds both phone and Wear OS APKs, uploads them as build artifacts on every push, and creates a GitHub Release with the APKs attached when a tag matching `v*` is pushed.
+    The workflow is defined in `.github/workflows/release.yml`. It builds phone and watch face APKs, uploads them as build artifacts on every push, and creates a GitHub Release with the APKs attached when a tag matching `v*` is pushed.
 
 ---
 
@@ -83,35 +77,31 @@ The project is split into three modules:
 
 *   **Named Parameter for Cross-Module Themes:**
     In Kotlin 2.x, the Compose compiler plugin does not always infer a trailing lambda across module boundaries as `@Composable () -> Unit` (inferring it as `() -> Unit` instead, which causes a `ComposableFunction0` type mismatch).
-    *   *Rule:* Always call `TethysTheme` from other modules (like `:wearApp`) using the explicit `content` named parameter:
+    *   *Rule:* Always call `TethysTheme` from a different module using the explicit `content` named parameter:
         ```kotlin
-        // WRONG (will fail to compile in Wear App)
-        TethysTheme { WatchFace() }
+        // WRONG (can fail to compile across module boundaries)
+        TethysTheme { TethysScreen() }
 
         // CORRECT
-        TethysTheme(content = { WatchFace() })
+        TethysTheme(content = { TethysScreen() })
         ```
 
 ---
 
-## 5. Wear OS Watch Face Specifics
+## 5. Watch Face Specifics (Watch Face Format)
 
-*   **Watch Face Service:**
-    The Watch Face is implemented programmatically as a `WatchFaceService` in `:wearApp` using `androidx.wear.watchface:watchface` (version `1.2.1`).
-*   **Renderer:**
-    It uses `Renderer.CanvasRenderer2<Renderer.SharedAssets>` and renders using low-level `Canvas.drawText` with `Paint` and `Typeface.MONOSPACE` since Compose-based Watch Face renderers are not stable or bundled in standard libraries.
-*   **Required Overrides:**
-    To ensure the watch face appears in the Wear OS watch face picker (and does not crash during preview generation), you **must** provide concrete implementations for the following protected overrides in `TethysWatchFaceService`:
-    *   `createUserStyleSchema()` returning `UserStyleSchema(emptyList())`
-    *   `createComplicationSlotsManager()` returning `ComplicationSlotsManager(emptyList(), currentUserStyleRepository)`
-*   **Required Manifest Metadata:**
-    The Wear OS Watch Face Manager strictly requires the `com.google.android.wearable.watchface` `<meta-data>` tag in `AndroidManifest.xml` pointing to a valid `@xml/watch_face` resource (e.g. `<WatchFace />`) for the service to be discoverable in the watch face picker list. Without this XML metadata file, the watch face will be completely ignored by the system's watch face list.
-*   **Wear OS 5 API Level Workaround:**
-    Wear OS 5 (API 34+) enforces Watch Face Format (WFF) validation for apps targeting SDK 34+. Programmatic `WatchFaceService` implementations are silently ignored by the picker unless the app targets a lower API level. Set `compileSdk = 33` and `targetSdk = 33` in `wearApp/build.gradle.kts` to bypass this restriction (the watch face will appear in the "Downloaded" section on Samsung Galaxy Watch 6 and similar devices).
-*   **Watch Face Animation:**
-    The watch face renderer alternates between `SHARK_NORMAL` and `SHARK_NORMAL2` every 400ms (using `zonedDateTime.toInstant().toEpochMilli()`) for swimming animation, plus a sinusoidal bob (`sin(epochMillis * 0.005) * 4f`). Font size is calculated dynamically as `bounds.width() / maxLineLength` to fit the widest ASCII line within the screen.
-*   **ASCII Frame Export:**
-    Both animation frames must be public for the watch face to access them. `SHARK_NORMAL` (public) and `SHARK_NORMAL2` (renamed from private `SHARK_NORMAL_2`) are exported from `shared`'s `Shark.kt`.
+*   **Format:** The watch face is a **Watch Face Format v1** document (`:watchFaceApp/src/main/res/raw/watchface.xml`), targeting Wear OS 4+ (API 33+). No Kotlin code — the Wear OS system renders it.
+*   **Why WFF:** Wear OS 5+ devices/emulators only list WFF watch faces in the picker. The legacy `androidx.wear.watchface` service approach is deprecated and silently hidden on Wear OS 5. As of Jan 2026 Google requires WFF for watch face installs.
+*   **Packaging:** Play requires the WFF watch face AAB to be **separate** from any Wear app logic bundle. The `id.neotica.tethys` listing serves the watch face to Wear devices and (later) the phone app to phones — separate bundles per form factor, same listing.
+*   **Manifest:**
+    *   `<application android:hasCode="false">`
+    *   `<property android:name="com.google.wear.watchface.format.version" android:value="1" />`
+    *   `android.hardware.type.watch` uses-feature
+*   **Data Sources:** Time `[HOUR_0_23_Z]`/`[MINUTE_Z]`, battery `[BATTERY_PERCENT]`, steps `[STEP_COUNT]` — all system-provided, **no permissions or Health Services needed**.
+*   **Swim Animation:** Two pre-rendered PNG frames (green + white ambient variants) toggled by `<Condition>` on `[MILLISECOND] < 500` (2 fps). Bob is a `<Transform target="y" mode="BY">` triangle-wave expression on `[SECOND_MILLISECOND]` (±4 units).
+*   **Ambient Mode:** Duplicate layers with `alpha="0"` + `<Variant mode="AMBIENT" target="alpha" value="255">` (green layers hide in ambient, white layers show). Millisecond expressions stop updating in ambient, freezing the frame.
+*   **ASCII Art Rendering:** `SHARK_NORMAL`/`SHARK_NORMAL2` are rendered to PNG by `tools/render_shark_frames.py` using DejaVu Sans (the mono DejaVu variant lacks Braille Patterns; regular DejaVu Sans has them at uniform 1500-unit advance). Ordinary spaces are normalized to U+2800 so the braille grid aligns.
+*   **Preview:** `res/xml/watch_face_info.xml` references `@drawable/preview` (450×450 PNG mock rendered by the same script).
 
 ---
 
@@ -124,10 +114,10 @@ The project is split into three modules:
     keyAlias=your-key-alias
     keyPassword=your-key-password
     ```
-*   **No Keystore Fallback:** When `keystore.properties` doesn't exist, the `release` build type falls back to the debug keystore. This is safe for local testing but **never upload a debug-signed AAB to Play Store**.
+*   **No Keystore Fallback:** When `keystore.properties` is missing (or points to a nonexistent keystore file), the `release` build type falls back to the debug keystore. This is safe for local testing but **never upload a debug-signed AAB to Play Store**.
 *   **App Bundles:** Play Store requires App Bundles (`.aab`), not APKs. Build with:
     ```bash
-    ./gradlew composeApp:bundleRelease    # Phone
-    ./gradlew :wearApp:bundleRelease      # Wear OS
+    ./gradlew composeApp:bundleRelease     # Phone
+    ./gradlew :watchFaceApp:bundleRelease  # Watch face (Wear form factor)
     ```
 

@@ -34,8 +34,8 @@ jobs:
       - name: Build phone APK
         run: ./gradlew composeApp:assembleDebugRelease
 
-      - name: Build Wear OS APK
-        run: ./gradlew :wearApp:assembleDebugRelease
+      - name: Build Watch Face APK
+        run: ./gradlew :watchFaceApp:assembleDebugRelease
 
       - name: Upload APK artifacts
         uses: actions/upload-artifact@v4

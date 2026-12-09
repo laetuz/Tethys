@@ -23,4 +23,4 @@ dependencyResolutionManagement {
 }
 
 rootProject.name = "Tethys"
-include(":composeApp", ":shared", ":wearApp")
+include(":composeApp", ":shared", ":watchFaceApp")

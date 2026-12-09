@@ -1,0 +1,160 @@
+#!/usr/bin/env python3
+"""Render Tethys ASCII shark frames and preview assets for the WFF watch face.
+
+Parses SHARK_NORMAL / SHARK_NORMAL2 from shared/Shark.kt and generates:
+  - shark_frame_1.png / shark_frame_2.png                 (green, transparent)
+  - shark_frame_1_ambient.png / shark_frame_2_ambient.png (white, transparent)
+  - preview.png                                           (450x450 picker preview)
+
+Uses DejaVu Sans (bundled with matplotlib) because it covers the Braille
+Patterns block used by the ASCII art. Ordinary spaces in the art are
+normalized to U+2800 (braille blank) so every column shares the braille
+cell advance and the grid stays aligned.
+
+Requires Pillow and matplotlib:
+  pip install pillow matplotlib
+  python3 tools/render_shark_frames.py
+"""
+
+import re
+from pathlib import Path
+
+from PIL import Image, ImageDraw, ImageFont
+
+ROOT = Path(__file__).resolve().parent.parent
+SHARK_KT = ROOT / "shared/src/commonMain/kotlin/id/neotica/tethys/ui/screen/characters/Shark.kt"
+OUT_DIR = ROOT / "watchFaceApp/src/main/res/drawable-nodpi"
+
+GREEN = (0, 255, 0, 255)
+WHITE = (255, 255, 255, 255)
+FONT_SIZE = 20
+
+
+def find_mono_font() -> tuple[str, int]:
+    candidates: list[str] = []
+    try:
+        import matplotlib
+
+        candidates.append(
+            str(Path(matplotlib.get_data_path()) / "fonts/ttf/DejaVuSans.ttf")
+        )
+    except ImportError:
+        pass
+    candidates += [
+        "/System/Library/Fonts/Supplemental/DejaVuSans.ttf",
+        "/Library/Fonts/DejaVuSans.ttf",
+        "/usr/share/fonts/truetype/dejavu/DejaVuSans.ttf",
+    ]
+    for path in candidates:
+        if Path(path).exists():
+            try:
+                font = ImageFont.truetype(path, FONT_SIZE)
+            except OSError:
+                continue
+            if font.getmask("\u2801").getbbox() is not None:
+                return path, 0
+    raise SystemExit("DejaVu Sans not found; install matplotlib or a DejaVu font")
+
+
+def trim_indent(raw: str) -> str:
+    lines = raw.split("\n")
+    if lines and lines[0].strip() == "":
+        lines = lines[1:]
+    if lines and lines[-1].strip() == "":
+        lines = lines[:-1]
+    indents = [len(line) - len(line.lstrip()) for line in lines if line.strip()]
+    common = min(indents) if indents else 0
+    return "\n".join(line[common:] if line.strip() else "" for line in lines)
+
+
+def load_arts() -> tuple[str, str]:
+    source = SHARK_KT.read_text(encoding="utf-8")
+    frames = []
+    for name in ("SHARK_NORMAL", "SHARK_NORMAL2"):
+        match = re.search(
+            rf'val {name}\s*=\s*"""\n(.*?)\n"""\.trimIndent\(\)',
+            source,
+            re.DOTALL,
+        )
+        if not match:
+            raise SystemExit(f"Could not find {name} in {SHARK_KT}")
+        frames.append(trim_indent(match.group(1)))
+    return frames[0], frames[1]
+
+
+def normalize(art: str) -> str:
+    return art.replace(" ", "\u2800")
+
+
+def art_canvas(arts: list[str], font: ImageFont.FreeTypeFont) -> tuple[int, int]:
+    ascent, descent = font.getmetrics()
+    line_height = ascent + descent
+    probe = ImageDraw.Draw(Image.new("RGBA", (8, 8)))
+    max_width = max(
+        probe.textlength(line, font=font)
+        for art in arts
+        for line in normalize(art).split("\n")
+    )
+    max_lines = max(len(art.split("\n")) for art in arts)
+    return int(max_width + 2), line_height * max_lines + 2
+
+
+def render_art(art: str, font_path: str, size: tuple[int, int], color) -> Image.Image:
+    font = ImageFont.truetype(font_path, FONT_SIZE)
+    ascent, descent = font.getmetrics()
+    image = Image.new("RGBA", size, (0, 0, 0, 0))
+    draw = ImageDraw.Draw(image)
+    for i, line in enumerate(normalize(art).split("\n")):
+        draw.text((1, 1 + i * (ascent + descent)), line, font=font, fill=color)
+    return image
+
+
+def render_preview(frame: Image.Image, font_path: str) -> Image.Image:
+    preview = Image.new("RGBA", (450, 450), (0, 0, 0, 255))
+    draw = ImageDraw.Draw(preview)
+
+    time_font = ImageFont.truetype(font_path, 58)
+    draw.text((225, 68), "12:34", font=time_font, fill=GREEN, anchor="mm")
+
+    target_width = 400
+    scale = target_width / frame.width
+    resized = frame.resize(
+        (target_width, max(1, round(frame.height * scale))),
+        Image.LANCZOS,
+    )
+    preview.alpha_composite(
+        resized, ((450 - resized.width) // 2, (450 - resized.height) // 2)
+    )
+
+    info_font = ImageFont.truetype(font_path, 30)
+    draw.text((225, 402), "85%  4231", font=info_font, fill=GREEN, anchor="mm")
+    return preview
+
+
+def main() -> None:
+    arts = load_arts()
+    font_path, _ = find_mono_font()
+    font = ImageFont.truetype(font_path, FONT_SIZE)
+    canvas = art_canvas(arts, font)
+
+    OUT_DIR.mkdir(parents=True, exist_ok=True)
+    for i, art in enumerate(arts, start=1):
+        render_art(art, font_path, canvas, GREEN).save(OUT_DIR / f"shark_frame_{i}.png")
+        render_art(art, font_path, canvas, WHITE).save(
+            OUT_DIR / f"shark_frame_{i}_ambient.png"
+        )
+
+    preview = render_preview(render_art(arts[0], font_path, canvas, GREEN), font_path)
+    preview.save(OUT_DIR / "preview.png")
+
+    print(f"font: {font_path}")
+    print(f"frame size: {canvas[0]}x{canvas[1]} (aspect {canvas[0] / canvas[1]:.3f})")
+    displayed_width = 400
+    print(
+        f"suggested PartImage: width={displayed_width} "
+        f"height={round(displayed_width / (canvas[0] / canvas[1]))}"
+    )
+
+
+if __name__ == "__main__":
+    main()

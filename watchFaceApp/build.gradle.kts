@@ -1,7 +1,5 @@
 plugins {
     alias(libs.plugins.android.application)
-    alias(libs.plugins.kotlin.android)
-    alias(libs.plugins.kotlin.compose)
 }
 
 val keystorePropertiesFile = rootProject.file("keystore.properties")
@@ -13,25 +11,19 @@ fun keystoreProperty(key: String): String? {
         ?.trim()
 }
 
-kotlin {
-    compilerOptions {
-        jvmTarget.set(org.jetbrains.kotlin.gradle.dsl.JvmTarget.JVM_11)
-    }
-}
-
 android {
     namespace = "id.neotica.tethys"
     compileSdk = 36
 
     defaultConfig {
         applicationId = "id.neotica.tethys"
-        minSdk = 28
+        minSdk = 33
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 4
+        versionName = "1.0.8"
     }
 
-    val hasReleaseKeys = keystoreProperty("storeFile") != null
+    val hasReleaseKeys = keystoreProperty("storeFile")?.let { rootProject.file(it).exists() } == true
     if (hasReleaseKeys) {
         signingConfigs {
             create("release") {
@@ -44,23 +36,18 @@ android {
     }
 
     buildTypes {
+        getByName("debug") {
+            isMinifyEnabled = true
+        }
         create("debugRelease") {
             isMinifyEnabled = true
-            isShrinkResources = true
+            isShrinkResources = false
             signingConfig = signingConfigs.getByName("debug")
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
         }
         getByName("release") {
             isMinifyEnabled = true
-            isShrinkResources = true
+            isShrinkResources = false
             signingConfig = signingConfigs.getByName(if (hasReleaseKeys) "release" else "debug")
-            proguardFiles(
-                getDefaultProguardFile("proguard-android-optimize.txt"),
-                "proguard-rules.pro"
-            )
         }
     }
 
@@ -68,12 +55,4 @@ android {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
     }
-}
-
-dependencies {
-    implementation(project(":shared"))
-    implementation(libs.wear.compose.material)
-    implementation(libs.wear.compose.foundation)
-    implementation(libs.watchface)
-    implementation(libs.androidx.activity.compose)
 }

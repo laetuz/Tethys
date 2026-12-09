@@ -70,11 +70,11 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         applicationId = "id.neotica.tethys"
         minSdk = 28
         targetSdk = 36
-        versionCode = 1
-        versionName = "1.0"
+        versionCode = 2
+        versionName = "1.0.6"
     }
 
-    val hasReleaseKeys = keystoreProperty("storeFile") != null
+    val hasReleaseKeys = keystoreProperty("storeFile")?.let { rootProject.file(it).exists() } == true
     if (hasReleaseKeys) {
         signingConfigs {
             create("release") {
