@@ -37,6 +37,15 @@ android {
         minSdk = 28
     }
 
+    // Matching build type for app modules' custom debugRelease variant.
+    // Without it, AGP falls back to the desktop JVM artifact for that
+    // variant, hiding androidMain classes.
+    buildTypes {
+        create("debugRelease") {
+            isMinifyEnabled = false
+        }
+    }
+
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11

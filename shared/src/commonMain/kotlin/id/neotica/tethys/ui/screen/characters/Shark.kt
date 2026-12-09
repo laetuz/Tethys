@@ -1,6 +1,5 @@
 package id.neotica.tethys.ui.screen.characters
 
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.offset
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -68,7 +67,7 @@ fun Shark(
     velocityX: Float,
     isBiting: Boolean,
     frameCount: Float,
-    onBite: () -> Unit,
+    color: Color = Color.Green,
     onSizeChanged: (IntSize) -> Unit,
     fontSize: TextUnit,
     modifier: Modifier = Modifier
@@ -91,7 +90,7 @@ fun Shark(
 
     Text(
         text = art,
-        color = Color.Green,
+        color = color,
         fontFamily = FontFamily.Monospace,
         fontSize = fontSize,
         style = TextStyle(lineHeight = fontSize),
@@ -100,7 +99,6 @@ fun Shark(
                 x = with(density) { x.toDp() },
                 y = with(density) { y.toDp() }
             )
-            .clickable { onBite() }
             .onSizeChanged(onSizeChanged)
     )
 }

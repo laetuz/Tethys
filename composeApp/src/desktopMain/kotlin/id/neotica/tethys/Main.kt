@@ -8,13 +8,14 @@ import androidx.compose.ui.window.Window
 import androidx.compose.ui.window.application
 import androidx.compose.ui.window.rememberWindowState
 import id.neotica.tethys.di.appModule
+import id.neotica.tethys.di.desktopStoreModule
 import id.neotica.tethys.feature.tethys.TethysScreen
 import id.neotica.tethys.ui.theme.TethysTheme
 import org.koin.core.context.startKoin
 
 fun main() {
     startKoin {
-        modules(appModule)
+        modules(appModule, desktopStoreModule)
     }
     application {
         Window(

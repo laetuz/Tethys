@@ -88,7 +88,21 @@ The project is split into three modules:
 
 ---
 
-## 5. Watch Face Specifics (Watch Face Format)
+## 5. Aquarium Interactions (Feature Layer)
+
+*   **State** (`TethysUiState`): shark/fish plus `food`, `bubbles`, `plants`, `themeIndex`, `totalFishEaten`, `isDragging`, `hasInteracted`. Tuning constants live in `TethysConfig`.
+*   **Simulation** (`TethysViewModel.tick()`): shark chases the nearest food when present (otherwise wanders/bobs), fish flee within a shark-scaled radius, seek nearby food, and school (separation/cohesion/alignment); food expires; bubbles spawn/rise.
+*   **Input** (unified in `TethysScreen`, not on `Shark`):
+    *   Tap → `viewModel.tap(x, y)` — shark hit = bite, fish hit = scare, otherwise drop food
+    *   Drag starting on the shark → `beginDragIfOnShark` / `dragShark` / `endDragShark` (position follows pointer; velocity from drag delta)
+    *   Long-press → `cycleTheme()` (green → cyan → amber), haptic tick
+*   **Feedback:** `LocalHapticFeedback` fires when `totalFishEaten` increases; HUD shows `FISH n`; hint hides after first interaction.
+*   **Persistence:** `AquariumStore` (common) with `AndroidAquariumStore` (SharedPreferences) and `DesktopAquariumStore` (`~/.tethys/aquarium.properties`). Platform Koin modules (`androidStoreModule`, `desktopStoreModule`) are registered in `TethysApp` / desktop `Main.kt`; `TethysViewModel` receives the store via Koin.
+*   **Palette:** `ui/theme/AquariumPalette.kt` (`aquariumColors(index)`) colors shark/fish/food/bubbles/plants per theme.
+
+---
+
+## 6. Watch Face Specifics (Watch Face Format)
 
 *   **Format:** The watch face is a **Watch Face Format v1** document (`:watchFaceApp/src/main/res/raw/watchface.xml`), targeting Wear OS 4+ (API 33+). No Kotlin code — the Wear OS system renders it.
 *   **Why WFF:** Wear OS 5+ devices/emulators only list WFF watch faces in the picker. The legacy `androidx.wear.watchface` service approach is deprecated and silently hidden on Wear OS 5. As of Jan 2026 Google requires WFF for watch face installs.
@@ -105,7 +119,7 @@ The project is split into three modules:
 
 ---
 
-## 6. Release Signing
+## 7. Release Signing
 
 *   **Keystore:** Create a `keystore.properties` file in the project root (based on `keystore.properties.example`). It is gitignored.
     ```properties

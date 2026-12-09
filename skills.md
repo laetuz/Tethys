@@ -63,3 +63,12 @@ This document outlines the core technical competencies, theoretical knowledge, a
 * **`:shared`** — KMP library. All common Compose UI (`Shark`, `LittleFish`, theme), state (`TethysViewModel`, `TethysUiState`), utils (`BrailleUtils`), and DI wiring (`AppModule`). Built with `kotlin.multiplatform` + `com.android.library` + CMP plugin.
 * **`:composeApp`** — KMP application. Phone (`androidTarget`) and Desktop (`jvm("desktop")`) entry points. Depends on `:shared` and re-declares all transitive library dependencies for that module's source sets.
 * **`:watchFaceApp`** — Watch Face Format watch face. Resource-only Android application (`android:hasCode="false"`, no Kotlin), declared with `com.google.wear.watchface.format.version` property, `minSdk = 33` / `targetSdk = 36`. Ships as the Wear OS deliverable (`id.neotica.tethys`); minify must stay on so the AAB contains no dex, and resource shrinking must stay off so WFF resources survive.
+
+## 9. Interaction Design and Autonomous Agent Physics
+
+* **Unified Gesture Handling:** `TethysScreen` owns a transparent input layer using `detectTapGestures` (tap + long-press) and `detectDragGestures` on separate `pointerInput` modifiers. Tap hit-testing lives in `TethysViewModel.tap()` (shark bounds → bite, fish bounds → scare, else drop food), so all gestures share one source of truth.
+* **Steering Behaviors:** `tick()` applies normalized acceleration vectors — shark seeks nearest food; fish flee the shark inside a shark-scaled radius, seek food within `FISH_SEEK_RADIUS`, and school via separation (inverse-distance repulsion), cohesion (toward neighbor centroid), and alignment (toward neighbor velocity). Speeds are clamped per state (panic > cruise).
+* **Drag Mechanics:** Drag start is validated against the shark's text bounds; the shark position is clamped to screen bounds while pointer velocity (drag delta) is fed back as swim velocity on release.
+* **Persistent Progress:** `AquariumStore` interface in `commonMain`, with SharedPreferences (`androidMain`) and `java.util.Properties` (`desktopMain`) implementations. Koin platform modules provide the store; `TethysViewModel` persists the fish-eaten total and theme index on change.
+* **Event-Driven Feedback:** Haptic pulses fire from `LaunchedEffect(state.totalFishEaten)` when the count increases (no-op on desktop); the onboarding hint is shown while `hasInteracted` is false.
+* **Theming:** `AquariumPalette` maps a `themeIndex` to a color set consumed by every aquarium composable; long-press cycles themes and saves the choice.

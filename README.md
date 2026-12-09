@@ -54,6 +54,9 @@
 - **Swimming shark** — sinusoidal undulation with two-frame animation creates a fluid swimming illusion
 - **Hungry predator** — chase and eat little fish with AABB collision detection; fish respawn at random edges
 - **Bite mechanics** — the shark opens its mouth when it catches a fish or when you tap it
+- **Touch aquarium** — tap the water to drop food (the shark chases it and fish are lured), tap a fish to scare it away, drag the shark to steer it, long-press to cycle green/cyan/amber phosphor themes
+- **Living tank** — fish flee the shark, school together, and seek nearby food; bubbles rise, seaweed sways, and you can plant more
+- **Persistent stats** — fish-eaten count and theme survive relaunches (SharedPreferences on Android, `~/.tethys/aquarium.properties` on desktop)
 - **Braille mirroring** — hand-rolled `mirror()` extension swaps Braille dots to flip the shark left/right
 - **Watch face** — idle shark with time, battery & steps on Wear OS (Watch Face Format), turns white and freezes in ambient mode
 - **Three platforms** — single shared codebase targets Android, Desktop JVM, and Wear OS

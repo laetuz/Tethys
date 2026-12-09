@@ -14,13 +14,14 @@ fun LittleFish(
     x: Float,
     y: Float,
     fontSize: TextUnit,
+    color: Color = Color.Green,
     modifier: Modifier = Modifier
 ) {
     val density = LocalDensity.current
 
     Text(
         text = "𓆝",
-        color = Color.Green,
+        color = color,
         fontFamily = FontFamily.Monospace,
         fontSize = fontSize,
         modifier = modifier.offset(
