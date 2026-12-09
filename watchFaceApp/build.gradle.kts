@@ -19,7 +19,7 @@ android {
         applicationId = "id.neotica.tethys"
         minSdk = 33
         targetSdk = 36
-        versionCode = 5
+        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 6
         versionName = "1.0.9"
     }
 
@@ -37,12 +37,15 @@ android {
 
     buildTypes {
         getByName("debug") {
+            applicationIdSuffix = ".dev"
             isMinifyEnabled = true
+            signingConfig = signingConfigs.getByName(if (hasReleaseKeys) "release" else "debug")
         }
         create("debugRelease") {
+            applicationIdSuffix = ".dev"
             isMinifyEnabled = true
             isShrinkResources = false
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKeys) "release" else "debug")
         }
         getByName("release") {
             isMinifyEnabled = true

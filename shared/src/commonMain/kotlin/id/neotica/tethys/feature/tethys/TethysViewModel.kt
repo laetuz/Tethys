@@ -22,6 +22,8 @@ class TethysViewModel(private val store: AquariumStore) {
     private var worldInitialized = false
     private var dragLastX = 0f
     private var dragLastY = 0f
+    private var dragStartedAtMillis = 0L
+    private var dragDistancePx = 0f
     private var lastNeedsCheckMillis = 0L
     private var needsSaveAccumulatorMs = 0L
 
@@ -55,7 +57,7 @@ class TethysViewModel(private val store: AquariumStore) {
             joy = joy,
             energy = energy,
             bornAtMillis = if (unborn) 0L else progress.bornAtMillis,
-            mood = resolveMood(SharkMood.HAPPY, hunger, joy, energy),
+            mood = resolveMood(SharkMood.HAPPY, hunger, joy, energy, 0),
             eggPhase = if (unborn) EggPhase.INTACT else EggPhase.HATCHED,
             loreSeen = progress.loreSeen.coerceIn(
                 0,
@@ -219,6 +221,7 @@ class TethysViewModel(private val store: AquariumStore) {
                 val chaseMult = when (s.mood) {
                     SharkMood.HUNGRY -> 1.25f
                     SharkMood.BORED -> 0.7f
+                    SharkMood.ANGRY -> 1.35f
                     else -> 1f
                 }
                 val dx = foodTarget.x - (s.sharkX + tw / 2f)
@@ -238,6 +241,7 @@ class TethysViewModel(private val store: AquariumStore) {
                     SharkMood.SLEEPY -> 0.5f
                     SharkMood.HUNGRY -> 1.1f
                     SharkMood.BORED -> 0.9f
+                    SharkMood.ANGRY -> 1.3f
                     SharkMood.HAPPY -> 1f
                 }
                 vy += sin(frame * TethysConfig.SHARK_BOB_FREQUENCY) *
@@ -247,6 +251,7 @@ class TethysViewModel(private val store: AquariumStore) {
             val speedMult = when (s.mood) {
                 SharkMood.SLEEPY -> 0.6f
                 SharkMood.HUNGRY -> 1.15f
+                SharkMood.ANGRY -> 1.2f
                 else -> 1f
             }
             val maxSpeed = TethysConfig.SHARK_MAX_SPEED * speedMult
@@ -367,7 +372,8 @@ class TethysViewModel(private val store: AquariumStore) {
 
         val bubbles = nextBubbles(s, frame)
 
-        val mood = resolveMood(s.mood, hunger, joy, energy)
+        val angerTimer = (s.angerTimer - 1).coerceAtLeast(0)
+        val mood = resolveMood(s.mood, hunger, joy, energy, angerTimer)
         var thought = s.thought
         var thoughtTimer = (s.thoughtTimer - 1).coerceAtLeast(0)
         var thoughtCooldown = (s.thoughtCooldown - 1).coerceAtLeast(0)
@@ -422,7 +428,8 @@ class TethysViewModel(private val store: AquariumStore) {
             thought = thought,
             thoughtTimer = thoughtTimer,
             thoughtCooldown = thoughtCooldown,
-            petCooldown = (s.petCooldown - 1).coerceAtLeast(0)
+            petCooldown = (s.petCooldown - 1).coerceAtLeast(0),
+            angerTimer = angerTimer
         )
     }
 
@@ -675,6 +682,8 @@ class TethysViewModel(private val store: AquariumStore) {
 
         dragLastX = x
         dragLastY = y
+        dragStartedAtMillis = nowMillis()
+        dragDistancePx = 0f
         _uiState.value = s.copy(isDragging = true, hasInteracted = true)
     }
 
@@ -688,6 +697,7 @@ class TethysViewModel(private val store: AquariumStore) {
         val newY = (y - th / 2f).coerceIn(0f, (maxHeightPx - th).coerceAtLeast(0f))
         val vx = (x - dragLastX).coerceIn(-12f, 12f)
         val vy = (y - dragLastY).coerceIn(-12f, 12f)
+        dragDistancePx += hypot(x - dragLastX, y - dragLastY)
         dragLastX = x
         dragLastY = y
 
@@ -702,11 +712,40 @@ class TethysViewModel(private val store: AquariumStore) {
     fun endDragShark() {
         val s = _uiState.value
         if (!s.isDragging) return
-        _uiState.value = s.copy(
+
+        val heldMs = (nowMillis() - dragStartedAtMillis).coerceAtLeast(0L)
+        val fatigued = heldMs >= TethysConfig.DRAG_FATIGUE_MS ||
+            dragDistancePx >= maxWidthPx * TethysConfig.DRAG_FATIGUE_DISTANCE_FACTOR
+
+        val joy = if (fatigued) {
+            (s.joy - TethysConfig.DRAG_ANGER_JOY_PENALTY).coerceAtLeast(TethysConfig.NEED_FLOOR)
+        } else {
+            s.joy
+        }
+        val energy = if (fatigued) {
+            (s.energy - TethysConfig.DRAG_ANGER_ENERGY_PENALTY).coerceAtLeast(TethysConfig.NEED_FLOOR)
+        } else {
+            s.energy
+        }
+        val angerTimer = if (fatigued) TethysConfig.ANGER_DURATION_FRAMES else s.angerTimer
+        val updated = s.copy(
             isDragging = false,
             velocityX = s.velocityX.coerceIn(-2f, 2f),
-            velocityY = s.velocityY.coerceIn(-2f, 2f)
+            velocityY = s.velocityY.coerceIn(-2f, 2f),
+            joy = joy,
+            energy = energy,
+            angerTimer = angerTimer,
+            mood = resolveMood(s.mood, s.hunger, joy, energy, angerTimer),
+            thought = if (fatigued) "!!" else s.thought,
+            thoughtTimer = if (fatigued) TethysConfig.THOUGHT_DURATION_FRAMES else s.thoughtTimer,
+            thoughtCooldown = if (fatigued) TethysConfig.THOUGHT_COOLDOWN_FRAMES else s.thoughtCooldown
         )
+        _uiState.value = updated
+        dragStartedAtMillis = 0L
+        dragDistancePx = 0f
+        if (fatigued) {
+            persist(updated)
+        }
     }
 
     fun petShark() {
@@ -720,7 +759,7 @@ class TethysViewModel(private val store: AquariumStore) {
         val updated = s.copy(
             joy = joy,
             energy = energy,
-            mood = resolveMood(s.mood, s.hunger, joy, energy),
+            mood = resolveMood(s.mood, s.hunger, joy, energy, s.angerTimer),
             petCooldown = TethysConfig.PET_COOLDOWN_FRAMES,
             bitingTimer = TethysConfig.BITE_DURATION_FRAMES.toFloat(),
             thought = "\u2665\uFE0E",
@@ -772,7 +811,7 @@ class TethysViewModel(private val store: AquariumStore) {
             bornAtMillis = if (hatched) progress.bornAtMillis else 0L,
             eggPhase = if (hatched) EggPhase.HATCHED else EggPhase.INTACT,
             crackTimer = 0,
-            mood = resolveMood(SharkMood.HAPPY, progress.hunger, progress.joy, progress.energy),
+            mood = resolveMood(SharkMood.HAPPY, progress.hunger, progress.joy, progress.energy, 0),
             thought = null,
             thoughtTimer = 0,
             loreSeen = progress.loreSeen.coerceIn(
@@ -802,8 +841,11 @@ class TethysViewModel(private val store: AquariumStore) {
         previous: SharkMood,
         hunger: Float,
         joy: Float,
-        energy: Float
+        energy: Float,
+        angerTimer: Int
     ): SharkMood {
+        if (angerTimer > 0) return SharkMood.ANGRY
+
         val sleepy = if (previous == SharkMood.SLEEPY) {
             energy < TethysConfig.SLEEPY_EXIT
         } else {
@@ -832,6 +874,7 @@ class TethysViewModel(private val store: AquariumStore) {
         SharkMood.HUNGRY -> "><>"
         SharkMood.SLEEPY -> "z z z"
         SharkMood.BORED -> "?"
+        SharkMood.ANGRY -> "!!"
         SharkMood.HAPPY -> null
     }
 

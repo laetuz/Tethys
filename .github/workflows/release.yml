@@ -31,10 +31,30 @@ jobs:
       - name: Setup Android SDK
         uses: android-actions/setup-android@v4
 
+      - name: Configure release signing
+        env:
+          KEYSTORE_BASE64: ${{ secrets.TETHYS_KEYSTORE_BASE64 }}
+        run: |
+          if [ -n "$KEYSTORE_BASE64" ]; then
+            echo "$KEYSTORE_BASE64" | base64 --decode > "$RUNNER_TEMP/tethys-release.jks"
+            {
+              echo "storeFile=$RUNNER_TEMP/tethys-release.jks"
+              echo "storePassword=${{ secrets.TETHYS_STORE_PASSWORD }}"
+              echo "keyAlias=${{ secrets.TETHYS_KEY_ALIAS }}"
+              echo "keyPassword=${{ secrets.TETHYS_KEY_PASSWORD }}"
+            } > keystore.properties
+          else
+            echo "No keystore secret configured; falling back to debug signing"
+          fi
+
       - name: Build phone APK
+        env:
+          CI_VERSION_CODE: ${{ github.run_number + 100000 }}
         run: ./gradlew composeApp:assembleDebugRelease
 
       - name: Build Watch Face APK
+        env:
+          CI_VERSION_CODE: ${{ github.run_number + 200000 }}
         run: ./gradlew :watchFaceApp:assembleDebugRelease
 
       - name: Upload APK artifacts

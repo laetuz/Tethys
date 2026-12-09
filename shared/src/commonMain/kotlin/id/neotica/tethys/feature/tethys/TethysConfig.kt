@@ -45,6 +45,12 @@ object TethysConfig {
     const val EGG_HITBOX_PADDING = 24f
     const val EGG_FLOOR_GAP = 6f
 
+    const val DRAG_FATIGUE_MS = 2_500L
+    const val DRAG_FATIGUE_DISTANCE_FACTOR = 2.0f
+    const val ANGER_DURATION_FRAMES = 360
+    const val DRAG_ANGER_JOY_PENALTY = 8f
+    const val DRAG_ANGER_ENERGY_PENALTY = 12f
+
     const val FLEE_RADIUS = 140f
     const val PANIC_FRAMES = 60
     const val PANIC_SPEED_MULT = 1.8f

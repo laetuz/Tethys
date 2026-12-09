@@ -70,8 +70,8 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         applicationId = "id.neotica.tethys"
         minSdk = 28
         targetSdk = 36
-        versionCode = 3
-        versionName = "1.1.0-beta2"
+        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 7
+        versionName = "1.1.0-beta3"
     }
 
     val hasReleaseKeys = keystoreProperty("storeFile")?.let { rootProject.file(it).exists() } == true
@@ -87,10 +87,15 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
     }
 
     buildTypes {
+        getByName("debug") {
+            applicationIdSuffix = ".dev"
+            signingConfig = signingConfigs.getByName(if (hasReleaseKeys) "release" else "debug")
+        }
         create("debugRelease") {
+            applicationIdSuffix = ".dev"
             isMinifyEnabled = true
             isShrinkResources = true
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (hasReleaseKeys) "release" else "debug")
             proguardFiles(
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro"

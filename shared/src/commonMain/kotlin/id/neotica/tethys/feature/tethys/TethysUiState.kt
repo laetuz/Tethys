@@ -6,7 +6,8 @@ enum class SharkMood {
     HAPPY,
     HUNGRY,
     BORED,
-    SLEEPY
+    SLEEPY,
+    ANGRY
 }
 
 enum class EggPhase {
@@ -46,7 +47,8 @@ data class TethysUiState(
     val eggY: Float = 0f,
     val eggWidth: Float = 0f,
     val eggHeight: Float = 0f,
-    val loreSeen: Int = 0
+    val loreSeen: Int = 0,
+    val angerTimer: Int = 0
 ) {
     val isBiting: Boolean get() = bitingTimer > 0f
 }

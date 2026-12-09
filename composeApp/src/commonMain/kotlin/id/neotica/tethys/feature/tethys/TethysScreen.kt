@@ -265,6 +265,16 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     .statusBarsPadding()
                     .padding(start = 16.dp, top = 8.dp)
             )
+            Text(
+                text = moodPhrase(state.mood),
+                color = colors.shark.copy(alpha = 0.5f),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, top = 28.dp)
+            )
         }
 
         if (!state.hasInteracted && !isFullscreen && state.eggPhase == EggPhase.HATCHED) {
