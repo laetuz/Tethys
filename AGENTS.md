@@ -16,7 +16,7 @@ The project is split into four modules:
     *   Contains `ReefRunGame`, `BubblePopperGame`, `TidalSerpentGame`, `DeepDuelGame`, the `MiniGame` enum, and shared `GameChrome` (48 dp close button + exit confirmation bar).
     *   Same KMP variant rules as `:composeApp`: declare Compose deps in every source set and keep a matching `debugRelease` build type.
 *   **`:watchFaceApp`** — Watch Face Format (WFF) watch face, **resource-only** (`android:hasCode="false"`). This is the Wear OS deliverable of the `id.neotica.tethys` Play listing.
-    *   *Package:* `id.neotica.tethys`. `minSdk = 33` (WFF v1), `targetSdk = 36`, `versionCode = 7`.
+    *   *Package:* `id.neotica.tethys`. `minSdk = 33` (WFF v1), `targetSdk = 36`, `versionCode = 8`.
     *   No code, no dependencies. Assets are generated PNGs (see `tools/render_shark_frames.py`).
     *   *Play rule:* WFF resources must ship in an AAB **separate** from any Wear app logic bundle — the watch face module must never be merged into another app module.
     *   *Note:* The former `:wearApp` shark activity module was removed; the phone app (`:composeApp`) joins the same listing under the phone form factor later.
@@ -138,7 +138,7 @@ The project is split into four modules:
 *   **Ambient Mode:** Duplicate layers with `alpha="0"` + `<Variant mode="AMBIENT" target="alpha" value="255">` (green layers hide in ambient, white layers show). Millisecond expressions stop updating in ambient, freezing the frame.
 *   **ASCII Art Rendering:** `SHARK_NORMAL`..`SHARK_NORMAL4` and the `DirtSurface.kt` braille patterns are rendered to PNG by `tools/render_shark_frames.py` using DejaVu Sans (the mono DejaVu variant lacks Braille Patterns; regular DejaVu Sans has them at uniform 1500-unit advance). Ordinary spaces are normalized to U+2800 so the braille grid aligns.
 *   **Preview:** `res/xml/watch_face_info.xml` references `@drawable/preview` (450×450 PNG mock with time, shark, bubbles, stats, and dirt rendered by the same script).
-*   **Release line:** `:watchFaceApp` ships inside the `1.1.0-beta.x` GitHub prereleases (versionName matches `:composeApp`); it only becomes `1.1.0` / goes to Play when the user explicitly approves the stable release. Local `versionCode` must stay above Play-burned codes (3 and 4).
+*   **Release line:** `1.1.0` is the current stable release (versionName matches `:composeApp`, local `versionCode = 8`); the watch face and phone app are uploaded to the `id.neotica.tethys` Play listing. Subsequent work must start a new version line (e.g. `1.2.0-beta.x`). Local `versionCode` must stay above Play-burned codes (3 and 4).
 
 ---
 
