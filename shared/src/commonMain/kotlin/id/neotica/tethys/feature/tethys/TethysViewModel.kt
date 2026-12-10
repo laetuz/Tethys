@@ -66,6 +66,7 @@ class TethysViewModel(private val store: AquariumStore) {
             reefBest = progress.reefBest.coerceAtLeast(0),
             bubbleBest = progress.bubbleBest.coerceAtLeast(0),
             serpentBest = progress.serpentBest.coerceAtLeast(0),
+            duelBest = progress.duelBest.coerceAtLeast(0),
             coins = progress.coins.coerceAtLeast(0)
         )
         lastNeedsCheckMillis = nowMillis()
@@ -451,6 +452,7 @@ class TethysViewModel(private val store: AquariumStore) {
                     reefBest = s.reefBest,
                     bubbleBest = s.bubbleBest,
                     serpentBest = s.serpentBest,
+                    duelBest = s.duelBest,
                     coins = s.coins
                 )
             )
@@ -853,6 +855,7 @@ class TethysViewModel(private val store: AquariumStore) {
                 reefBest = s.reefBest,
                 bubbleBest = s.bubbleBest,
                 serpentBest = s.serpentBest,
+                duelBest = s.duelBest,
                 coins = s.coins
             )
         )
@@ -872,6 +875,7 @@ class TethysViewModel(private val store: AquariumStore) {
             reefBest = s.reefBest,
             bubbleBest = s.bubbleBest,
             serpentBest = s.serpentBest,
+            duelBest = s.duelBest,
             coins = s.coins
         )
     }
@@ -898,6 +902,7 @@ class TethysViewModel(private val store: AquariumStore) {
             reefBest = progress.reefBest.coerceAtLeast(0),
             bubbleBest = progress.bubbleBest.coerceAtLeast(0),
             serpentBest = progress.serpentBest.coerceAtLeast(0),
+            duelBest = progress.duelBest.coerceAtLeast(0),
             coins = progress.coins.coerceAtLeast(0)
         )
         _uiState.value = updated
@@ -946,6 +951,27 @@ class TethysViewModel(private val store: AquariumStore) {
         val updated = s.copy(
             serpentBest = maxOf(s.serpentBest, clean),
             coins = s.coins + clean / 2
+        )
+        _uiState.value = updated
+        persist(updated)
+    }
+
+    fun tryStartDuel(cost: Int): Boolean {
+        val s = _uiState.value
+        if (s.coins < cost) return false
+        val updated = s.copy(coins = s.coins - cost)
+        _uiState.value = updated
+        persist(updated)
+        return true
+    }
+
+    fun submitDuelWin(seconds: Int, reward: Int) {
+        val s = _uiState.value
+        val clean = seconds.coerceAtLeast(1)
+        val best = if (s.duelBest == 0 || clean < s.duelBest) clean else s.duelBest
+        val updated = s.copy(
+            duelBest = best,
+            coins = s.coins + reward.coerceAtLeast(0)
         )
         _uiState.value = updated
         persist(updated)

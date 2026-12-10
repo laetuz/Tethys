@@ -1,37 +1,34 @@
-package id.neotica.tethys.feature.tethys
+package id.neotica.tethys.games
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
-import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.input.pointer.pointerInput
-import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.SpanStyle
 import androidx.compose.ui.text.buildAnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -43,6 +40,7 @@ import id.neotica.tethys.ui.theme.AquariumColors
 import kotlin.math.abs
 import kotlin.math.min
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 private const val COLS = 14
@@ -93,8 +91,16 @@ fun TidalSerpentGame(
     onExit: () -> Unit
 ) {
     val density = LocalDensity.current
-
     var state by remember { mutableStateOf(initialSerpent()) }
+    var confirmExit by remember { mutableStateOf(false) }
+            val confirmExitState by rememberUpdatedState(confirmExit)
+
+    LaunchedEffect(confirmExit) {
+        if (confirmExit) {
+            delay(4000)
+            confirmExit = false
+        }
+    }
 
     LaunchedEffect(Unit) {
         var last = 0L
@@ -108,7 +114,7 @@ fun TidalSerpentGame(
                         .coerceIn(0f, 0.1f)
                 }
                 last = now
-                if (dt > 0f) {
+                if (dt > 0f && !confirmExitState) {
                     state = advanceSerpent(state, dt)
                 }
             }
@@ -137,12 +143,12 @@ fun TidalSerpentGame(
             Text(
                 text = when (state.phase) {
                     SerpentPhase.READY ->
-                        "TIDAL SERPENT · TAP OR SWIPE TO START · BEST $bestScore"
+                        "TIDAL SERPENT · SWIPE TO START · BEST $bestScore"
                     SerpentPhase.PLAYING ->
                         "FOOD ${state.score} · BEST ${maxOf(bestScore, state.score)}"
                     SerpentPhase.DEAD ->
                         "GAME OVER · FOOD ${state.score} · +${state.score / 2} COINS · " +
-                            "TAP TO RETRY"
+                            "SWIPE OR TAP TO RETRY"
                 },
                 color = colors.shark.copy(alpha = 0.8f),
                 fontFamily = FontFamily.Monospace,
@@ -162,8 +168,8 @@ fun TidalSerpentGame(
                 val widthPx = with(density) { maxWidth.toPx() }
                 val heightPx = with(density) { maxHeight.toPx() }
                 val fontPx = min(
-                    heightPx * 0.95f / ROWS,
-                    widthPx * 0.95f / (COLS * 0.62f)
+                    heightPx * 0.94f / ROWS,
+                    widthPx * 0.94f / (COLS * 0.62f)
                 )
                 val fontSp = with(density) { fontPx.toSp() }
 
@@ -171,15 +177,13 @@ fun TidalSerpentGame(
                     buildGrid(state, colors)
                 }
 
-                Text(
-                    text = grid,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = fontSp,
-                    lineHeight = fontSp,
-                    softWrap = false,
+                Box(
                     modifier = Modifier
+                        .border(2.dp, colors.shark.copy(alpha = 0.55f))
+                        .padding(6.dp)
                         .pointerInput(Unit) {
                             detectTapGestures {
+                                if (confirmExit) return@detectTapGestures
                                 if (state.phase != SerpentPhase.PLAYING) {
                                     state = initialSerpent().copy(
                                         phase = SerpentPhase.PLAYING
@@ -197,84 +201,54 @@ fun TidalSerpentGame(
                                 }
                             ) { change, dragAmount ->
                                 change.consume()
-                                if (state.phase == SerpentPhase.PLAYING) {
-                                    dx += dragAmount.x
-                                    dy += dragAmount.y
-                                    val threshold = 20.dp.toPx()
-                                    if (abs(dx) >= threshold || abs(dy) >= threshold) {
-                                        val direction = if (abs(dx) > abs(dy)) {
-                                            if (dx > 0f) Direction.RIGHT else Direction.LEFT
-                                        } else {
-                                            if (dy > 0f) Direction.DOWN else Direction.UP
-                                        }
-                                        state = applyDirection(state, direction)
-                                        dx = 0f
-                                        dy = 0f
+                                if (confirmExit) return@detectDragGestures
+                                dx += dragAmount.x
+                                dy += dragAmount.y
+                                val threshold = 20.dp.toPx()
+                                if (abs(dx) >= threshold || abs(dy) >= threshold) {
+                                    val direction = if (abs(dx) > abs(dy)) {
+                                        if (dx > 0f) Direction.RIGHT else Direction.LEFT
+                                    } else {
+                                        if (dy > 0f) Direction.DOWN else Direction.UP
                                     }
+                                    state = applyDirection(state, direction)
+                                    dx = 0f
+                                    dy = 0f
                                 }
                             }
                         }
-                )
+                ) {
+                    Text(
+                        text = grid,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = fontSp,
+                        lineHeight = fontSp,
+                        softWrap = false
+                    )
+                }
             }
 
             Spacer(modifier = Modifier.height(8.dp))
-
-            ArrowPad(
-                colors = colors,
-                onDirection = { direction ->
-                    state = applyDirection(state, direction)
-                }
-            )
         }
 
-        Text(
-            text = "X",
-            color = colors.shark.copy(alpha = 0.7f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 16.sp,
+        GameCloseButton(
+            colors = colors,
+            onClick = { confirmExit = true },
             modifier = Modifier
                 .align(Alignment.TopEnd)
-                .padding(20.dp)
-                .clickable(onClick = onExit)
+                .padding(12.dp)
         )
-    }
-}
 
-@Composable
-private fun ArrowPad(
-    colors: AquariumColors,
-    onDirection: (Direction) -> Unit
-) {
-    Column(horizontalAlignment = Alignment.CenterHorizontally) {
-        ArrowButton("\u25b2", colors) { onDirection(Direction.UP) }
-        Row {
-            ArrowButton("\u25c0", colors) { onDirection(Direction.LEFT) }
-            Spacer(modifier = Modifier.width(54.dp))
-            ArrowButton("\u25b6", colors) { onDirection(Direction.RIGHT) }
+        if (confirmExit) {
+            ExitConfirmBar(
+                colors = colors,
+                onExit = onExit,
+                onDismiss = { confirmExit = false },
+                modifier = Modifier
+                    .align(Alignment.BottomCenter)
+                    .padding(12.dp)
+            )
         }
-        ArrowButton("\u25bc", colors) { onDirection(Direction.DOWN) }
-    }
-}
-
-@Composable
-private fun ArrowButton(
-    label: String,
-    colors: AquariumColors,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(48.dp)
-            .border(1.dp, colors.shark.copy(alpha = 0.4f))
-            .clickable(onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        Text(
-            text = label,
-            color = colors.shark.copy(alpha = 0.8f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 16.sp
-        )
     }
 }
 

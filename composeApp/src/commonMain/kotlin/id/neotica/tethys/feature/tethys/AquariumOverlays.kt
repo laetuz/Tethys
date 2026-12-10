@@ -39,6 +39,8 @@ import androidx.compose.ui.unit.sp
 import id.neotica.tethys.data.AquariumProgress
 import id.neotica.tethys.data.decodeAquariumProgress
 import id.neotica.tethys.data.encodeAquariumProgress
+import id.neotica.tethys.games.DUEL_ENTRY_COST
+import id.neotica.tethys.games.DUEL_WIN_REWARD
 import id.neotica.tethys.ui.LocalBackupFileController
 import id.neotica.tethys.ui.LocalWallpaperLauncher
 import id.neotica.tethys.ui.theme.AquariumColors
@@ -48,12 +50,6 @@ enum class AquariumPanel {
     LORE,
     MINIGAMES,
     SETTINGS
-}
-
-enum class MiniGame {
-    REEF_RUN,
-    BUBBLE_POPPER,
-    TIDAL_SERPENT
 }
 
 fun formatSharkAge(millis: Long): String {
@@ -318,11 +314,13 @@ fun MiniGamesPanel(
     reefBest: Int,
     bubbleBest: Int,
     serpentBest: Int,
+    duelBest: Int,
     coins: Int,
     colors: AquariumColors,
     onPlayReefRun: () -> Unit,
     onPlayBubblePopper: () -> Unit,
     onPlayTidalSerpent: () -> Unit,
+    onPlayDeepDuel: () -> Unit,
     onClose: () -> Unit
 ) {
     TerminalPanel(title = "MINIGAMES", colors = colors, onClose = onClose) {
@@ -385,6 +383,26 @@ fun MiniGamesPanel(
         )
         Text(
             text = "BEST $serpentBest",
+            color = colors.shark.copy(alpha = 0.7f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
+        ActionRow(
+            label = "DEEP DUEL",
+            colors = colors,
+            onClick = onPlayDeepDuel
+        )
+        Text(
+            text = "Face the Angler Queen. Entry $DUEL_ENTRY_COST coins, " +
+                "win $DUEL_WIN_REWARD.",
+            color = colors.shark.copy(alpha = 0.5f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(
+            text = if (duelBest > 0) "BEST ${duelBest}s" else "BEST —",
             color = colors.shark.copy(alpha = 0.7f),
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp

@@ -32,7 +32,7 @@ private val TUNA_RIGHT = TUNA_LEFT.mirror()
 private val PUFFER_RIGHT = PUFFER_LEFT.mirror()
 private val PUFFER_INFLATED_RIGHT = PUFFER_INFLATED_LEFT.mirror()
 
-private val ANGLER_LURE_ON_LEFT = """
+val ANGLER_LURE_ON_LEFT = """
 ⠀⠀⠴⠤⡀⠀⠀⠀⠀⠀⠀⠀
 ⠀⠀⠀⢀⣈⣢⣀⡀⠀⠀⢀⣠
 ⠀⠀⠘⡏⠀⠀⠀⠉⠓⠒⠋⢸

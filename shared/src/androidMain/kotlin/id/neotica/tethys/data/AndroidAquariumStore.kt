@@ -17,6 +17,7 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         reefBest = prefs.getInt(KEY_REEF_BEST, 0),
         bubbleBest = prefs.getInt(KEY_BUBBLE_BEST, 0),
         serpentBest = prefs.getInt(KEY_SERPENT_BEST, 0),
+        duelBest = prefs.getInt(KEY_DUEL_BEST, 0),
         coins = prefs.getInt(KEY_COINS, 0)
     )
 
@@ -33,6 +34,7 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
             .putInt(KEY_REEF_BEST, progress.reefBest)
             .putInt(KEY_BUBBLE_BEST, progress.bubbleBest)
             .putInt(KEY_SERPENT_BEST, progress.serpentBest)
+            .putInt(KEY_DUEL_BEST, progress.duelBest)
             .putInt(KEY_COINS, progress.coins)
             .apply()
     }
@@ -49,6 +51,7 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         const val KEY_REEF_BEST = "reef_best"
         const val KEY_BUBBLE_BEST = "bubble_best"
         const val KEY_SERPENT_BEST = "serpent_best"
+        const val KEY_DUEL_BEST = "duel_best"
         const val KEY_COINS = "coins"
     }
 }

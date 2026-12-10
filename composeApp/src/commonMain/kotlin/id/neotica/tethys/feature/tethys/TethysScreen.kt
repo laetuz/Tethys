@@ -44,6 +44,13 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.neotica.tethys.games.BubblePopperGame
+import id.neotica.tethys.games.DUEL_ENTRY_COST
+import id.neotica.tethys.games.DUEL_WIN_REWARD
+import id.neotica.tethys.games.DeepDuelGame
+import id.neotica.tethys.games.MiniGame
+import id.neotica.tethys.games.ReefRunGame
+import id.neotica.tethys.games.TidalSerpentGame
 import id.neotica.tethys.ui.LocalFullscreenController
 import id.neotica.tethys.ui.screen.characters.Bubble
 import id.neotica.tethys.ui.screen.characters.DirtSurface
@@ -418,6 +425,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     reefBest = state.reefBest,
                     bubbleBest = state.bubbleBest,
                     serpentBest = state.serpentBest,
+                    duelBest = state.duelBest,
                     coins = state.coins,
                     colors = colors,
                     onPlayReefRun = {
@@ -431,6 +439,10 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     onPlayTidalSerpent = {
                         activePanel = null
                         activeGame = MiniGame.TIDAL_SERPENT
+                    },
+                    onPlayDeepDuel = {
+                        activePanel = null
+                        activeGame = MiniGame.DEEP_DUEL
                     },
                     onClose = { activePanel = null }
                 )
@@ -463,6 +475,14 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 colors = colors,
                 bestScore = state.serpentBest,
                 onScore = { viewModel.submitSerpentScore(it) },
+                onExit = { activeGame = null }
+            )
+            MiniGame.DEEP_DUEL -> DeepDuelGame(
+                colors = colors,
+                coins = state.coins,
+                bestSeconds = state.duelBest,
+                onPayEntry = { viewModel.tryStartDuel(DUEL_ENTRY_COST) },
+                onWin = { viewModel.submitDuelWin(it, DUEL_WIN_REWARD) },
                 onExit = { activeGame = null }
             )
             null -> Unit

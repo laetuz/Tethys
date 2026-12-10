@@ -1,5 +1,6 @@
-package id.neotica.tethys.feature.tethys
+package id.neotica.tethys.games
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -20,11 +21,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.font.FontFamily
@@ -35,6 +38,7 @@ import id.neotica.tethys.ui.theme.AquariumColors
 import kotlin.math.ceil
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 private enum class PopperPhase {
@@ -89,6 +93,15 @@ fun BubblePopperGame(
             fun initialState(): PopperState = PopperState()
 
             var state by remember(widthPx, heightPx) { mutableStateOf(initialState()) }
+            var confirmExit by remember { mutableStateOf(false) }
+            val confirmExitState by rememberUpdatedState(confirmExit)
+
+            LaunchedEffect(confirmExit) {
+                if (confirmExit) {
+                    delay(4000)
+                    confirmExit = false
+                }
+            }
 
             LaunchedEffect(widthPx, heightPx) {
                 var last = 0L
@@ -102,7 +115,7 @@ fun BubblePopperGame(
                                 .coerceIn(0f, 0.1f)
                         }
                         last = now
-                        if (dt > 0f) {
+                        if (dt > 0f && !confirmExitState) {
                             state = advancePopper(state, dt, widthPx, heightPx)
                         }
                     }
@@ -123,24 +136,26 @@ fun BubblePopperGame(
             )
 
             state.bubbles.forEach { bubble ->
-                val fontSize = with(density) { (bubble.radius * 1.5f).toSp() }
-                Box(
+                Canvas(
                     modifier = Modifier
                         .offset(
                             x = with(density) { (bubble.x - bubble.radius).toDp() },
                             y = with(density) { (bubble.y - bubble.radius).toDp() }
                         )
-                        .size(with(density) { (bubble.radius * 2f).toDp() }),
-                    contentAlignment = Alignment.Center
+                        .size(with(density) { (bubble.radius * 2f).toDp() })
                 ) {
-                    Text(
-                        text = if (bubble.lure) "\u25c9" else "\u00b0",
+                    val stroke = (size.minDimension * 0.09f).coerceAtLeast(2f)
+                    drawCircle(
                         color = if (bubble.lure) colors.food else colors.bubble,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = fontSize,
-                        lineHeight = fontSize,
-                        textAlign = TextAlign.Center
+                        radius = (size.minDimension - stroke) / 2f,
+                        style = Stroke(width = stroke)
                     )
+                    if (bubble.lure) {
+                        drawCircle(
+                            color = colors.food,
+                            radius = size.minDimension * 0.14f
+                        )
+                    }
                 }
             }
 
@@ -223,6 +238,7 @@ fun BubblePopperGame(
                     .fillMaxSize()
                     .pointerInput(widthPx, heightPx) {
                         detectTapGestures { offset ->
+                            if (confirmExit) return@detectTapGestures
                             state = when (state.phase) {
                                 PopperPhase.READY -> initialState().copy(
                                     phase = PopperPhase.PLAYING
@@ -240,16 +256,24 @@ fun BubblePopperGame(
                     }
             )
 
-            Text(
-                text = "X",
-                color = colors.shark.copy(alpha = 0.7f),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 16.sp,
+            GameCloseButton(
+                colors = colors,
+                onClick = { confirmExit = true },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(20.dp)
-                    .clickable(onClick = onExit)
+                    .padding(12.dp)
             )
+
+            if (confirmExit) {
+                ExitConfirmBar(
+                    colors = colors,
+                    onExit = onExit,
+                    onDismiss = { confirmExit = false },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(12.dp)
+                )
+            }
         }
     }
 }
@@ -310,30 +334,30 @@ private fun advancePopper(
     var combo = if (bubbles.size < state.bubbles.size) 1 else state.combo
 
     var spawnAccum = state.spawnAccum + dt
-    val interval = (0.5f - state.score * 0.004f).coerceAtLeast(0.22f)
+    val interval = (0.65f - state.score * 0.004f).coerceAtLeast(0.3f)
     val time = state.time + dt
     while (spawnAccum >= interval) {
         spawnAccum -= interval
         val lure = Random.nextFloat() < 0.12f
         val sizeRoll = Random.nextFloat()
         val radius = when {
-            lure -> 24f
-            sizeRoll < 0.5f -> 18f
-            sizeRoll < 0.85f -> 26f
-            else -> 34f
+            lure -> 36f
+            sizeRoll < 0.5f -> 28f
+            sizeRoll < 0.85f -> 40f
+            else -> 52f
         }
         bubbles = bubbles + PopperBubble(
             x = radius + Random.nextFloat() * (widthPx - radius * 2f),
             y = heightPx + radius,
             radius = radius,
-            speed = heightPx * (0.10f + Random.nextFloat() * 0.08f) *
+            speed = heightPx * (0.09f + Random.nextFloat() * 0.07f) *
                 if (lure) 1.2f else 1f,
             drift = widthPx * 0.01f,
             phase = Random.nextFloat() * 6.2832f,
             points = when {
                 lure -> 0
-                radius > 30f -> 3
-                radius > 22f -> 2
+                radius > 46f -> 3
+                radius > 34f -> 2
                 else -> 1
             },
             lure = lure

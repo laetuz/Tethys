@@ -12,6 +12,7 @@ data class AquariumProgress(
     val reefBest: Int = 0,
     val bubbleBest: Int = 0,
     val serpentBest: Int = 0,
+    val duelBest: Int = 0,
     val coins: Int = 0
 )
 

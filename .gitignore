@@ -22,3 +22,5 @@ local.properties
 /watchFaceApp/build
 /composeApp/release/
 /watchFaceApp/release/
+
+/games/build

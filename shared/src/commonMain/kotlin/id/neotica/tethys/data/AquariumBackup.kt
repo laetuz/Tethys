@@ -17,6 +17,7 @@ fun encodeAquariumProgress(progress: AquariumProgress): String = buildString {
     append(";rb=").append(progress.reefBest)
     append(";bb=").append(progress.bubbleBest)
     append(";sb=").append(progress.serpentBest)
+    append(";db=").append(progress.duelBest)
     append(";c=").append(progress.coins)
 }
 
@@ -41,6 +42,7 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
     val reefBest = (fields["rb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val bubbleBest = (fields["bb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val serpentBest = (fields["sb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
+    val duelBest = (fields["db"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val coins = (fields["c"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     if (fish < 0) return null
 
@@ -56,6 +58,7 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
         reefBest = reefBest,
         bubbleBest = bubbleBest,
         serpentBest = serpentBest,
+        duelBest = duelBest,
         coins = coins
     )
 }

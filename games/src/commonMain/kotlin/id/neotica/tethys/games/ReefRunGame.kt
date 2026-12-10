@@ -1,4 +1,4 @@
-package id.neotica.tethys.feature.tethys
+package id.neotica.tethys.games
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -19,6 +19,7 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -39,6 +40,7 @@ import id.neotica.tethys.ui.theme.AquariumColors
 import id.neotica.tethys.utils.mirror
 import kotlin.math.sin
 import kotlin.random.Random
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
 
 private enum class ReefPhase {
@@ -125,6 +127,15 @@ fun ReefRunGame(
             )
 
             var state by remember(widthPx, heightPx) { mutableStateOf(initialState()) }
+            var confirmExit by remember { mutableStateOf(false) }
+            val confirmExitState by rememberUpdatedState(confirmExit)
+
+            LaunchedEffect(confirmExit) {
+                if (confirmExit) {
+                    delay(4000)
+                    confirmExit = false
+                }
+            }
 
             LaunchedEffect(widthPx, heightPx) {
                 var last = 0L
@@ -138,7 +149,7 @@ fun ReefRunGame(
                                 .coerceIn(0f, 0.1f)
                         }
                         last = now
-                        if (dt > 0f) {
+                        if (dt > 0f && !confirmExitState) {
                             state = advanceReef(
                                 state = state,
                                 dt = dt,
@@ -281,6 +292,7 @@ fun ReefRunGame(
                     .fillMaxSize()
                     .pointerInput(Unit) {
                         detectTapGestures {
+                            if (confirmExit) return@detectTapGestures
                             state = when (state.phase) {
                                 ReefPhase.READY -> state.copy(
                                     phase = ReefPhase.PLAYING,
@@ -296,16 +308,24 @@ fun ReefRunGame(
                     }
             )
 
-            Text(
-                text = "X",
-                color = colors.shark.copy(alpha = 0.7f),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 16.sp,
+            GameCloseButton(
+                colors = colors,
+                onClick = { confirmExit = true },
                 modifier = Modifier
                     .align(Alignment.TopEnd)
-                    .padding(20.dp)
-                    .clickable(onClick = onExit)
+                    .padding(12.dp)
             )
+
+            if (confirmExit) {
+                ExitConfirmBar(
+                    colors = colors,
+                    onExit = onExit,
+                    onDismiss = { confirmExit = false },
+                    modifier = Modifier
+                        .align(Alignment.BottomCenter)
+                        .padding(12.dp)
+                )
+            }
         }
     }
 }

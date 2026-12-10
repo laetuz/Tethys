@@ -25,6 +25,7 @@ class DesktopAquariumStore(
                 reefBest = properties.getProperty(KEY_REEF_BEST)?.toIntOrNull() ?: 0,
                 bubbleBest = properties.getProperty(KEY_BUBBLE_BEST)?.toIntOrNull() ?: 0,
                 serpentBest = properties.getProperty(KEY_SERPENT_BEST)?.toIntOrNull() ?: 0,
+                duelBest = properties.getProperty(KEY_DUEL_BEST)?.toIntOrNull() ?: 0,
                 coins = properties.getProperty(KEY_COINS)?.toIntOrNull() ?: 0
             )
         }.getOrDefault(AquariumProgress())
@@ -45,6 +46,7 @@ class DesktopAquariumStore(
                 setProperty(KEY_REEF_BEST, progress.reefBest.toString())
                 setProperty(KEY_BUBBLE_BEST, progress.bubbleBest.toString())
                 setProperty(KEY_SERPENT_BEST, progress.serpentBest.toString())
+                setProperty(KEY_DUEL_BEST, progress.duelBest.toString())
                 setProperty(KEY_COINS, progress.coins.toString())
             }
             file.outputStream().use { properties.store(it, "Tethys aquarium progress") }
@@ -63,6 +65,7 @@ class DesktopAquariumStore(
         const val KEY_REEF_BEST = "reef_best"
         const val KEY_BUBBLE_BEST = "bubble_best"
         const val KEY_SERPENT_BEST = "serpent_best"
+        const val KEY_DUEL_BEST = "duel_best"
         const val KEY_COINS = "coins"
     }
 }

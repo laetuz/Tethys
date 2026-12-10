@@ -31,6 +31,7 @@ kotlin {
 
         commonMain.dependencies {
             implementation(project(":shared"))
+            implementation(project(":games"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
@@ -40,6 +41,7 @@ kotlin {
         }
         androidMain.dependencies {
             implementation(project(":shared"))
+            implementation(project(":games"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
@@ -51,6 +53,7 @@ kotlin {
         }
         desktopMain.dependencies {
             implementation(project(":shared"))
+            implementation(project(":games"))
             implementation(libs.compose.runtime)
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
@@ -71,7 +74,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         minSdk = 28
         targetSdk = 36
         versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 7
-        versionName = "1.1.0-beta.7"
+        versionName = "1.1.0-beta.8"
     }
 
     val hasReleaseKeys = keystoreProperty("storeFile")?.let { rootProject.file(it).exists() } == true
