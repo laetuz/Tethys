@@ -1,5 +1,6 @@
 package id.neotica.tethys.games
 
+import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -29,7 +30,10 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.text.AnnotatedString
@@ -42,7 +46,10 @@ import androidx.compose.ui.unit.sp
 import id.neotica.tethys.ui.screen.characters.ANGLER_LURE_ON_LEFT
 import id.neotica.tethys.ui.screen.characters.SHARK_NORMAL
 import id.neotica.tethys.ui.theme.AquariumColors
+import id.neotica.tethys.utils.mirror
 import kotlin.math.abs
+import kotlin.math.hypot
+import kotlin.math.sin
 import kotlin.random.Random
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.isActive
@@ -52,11 +59,11 @@ const val DUEL_WIN_REWARD = 12
 
 private const val TELEGRAPH_SECONDS = 0.9f
 private const val RESOLVE_SECONDS = 0.7f
-private const val OPENING_SECONDS = 1.5f
-private const val BITE_COOLDOWN = 0.7f
+private const val OPENING_SECONDS = 2.4f
 private const val INVULN_SECONDS = 1.1f
 private const val BOSS_HP = 5
 private const val MAX_HEARTS = 3
+private const val BITE_RADIUS = 62f
 
 private enum class DuelPhase {
     READY,
@@ -71,6 +78,13 @@ private enum class BossAttack {
     WHIRL
 }
 
+private enum class Facing {
+    LEFT,
+    RIGHT,
+    UP,
+    DOWN
+}
+
 private data class InkDrop(
     val x: Float,
     val y: Float,
@@ -80,16 +94,18 @@ private data class InkDrop(
 private data class DuelState(
     val phase: DuelPhase = DuelPhase.READY,
     val sharkX: Float = 0f,
+    val sharkY: Float = 0f,
+    val facing: Facing = Facing.LEFT,
     val hearts: Int = MAX_HEARTS,
     val bossHp: Int = BOSS_HP,
     val attack: BossAttack = BossAttack.INK,
     val stage: Int = 0,
     val stageTime: Float = TELEGRAPH_SECONDS,
-    val biteCooldown: Float = 0f,
     val invuln: Float = 0f,
     val time: Float = 0f,
     val drops: List<InkDrop> = emptyList(),
     val slamX: Float = 0f,
+    val weakPoint: Offset? = null,
     val flash: Float = 0f,
     val message: String = ""
 )
@@ -116,8 +132,7 @@ fun DeepDuelGame(
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
             val widthPx = with(density) { maxWidth.toPx() }
             val heightPx = with(density) { maxHeight.toPx() }
-            val sharkY = heightPx * 0.78f
-            val bossY = heightPx * 0.16f
+            val bossY = heightPx * 0.14f
 
             val bossStyle = TextStyle(
                 fontFamily = FontFamily.Monospace,
@@ -133,6 +148,7 @@ fun DeepDuelGame(
             val bossScale = (widthPx * 0.55f) /
                 bossProbe.size.width.toFloat().coerceAtLeast(1f)
             val bossFont = (10f * bossScale).sp
+            val bossHeight = bossProbe.size.height * bossScale
 
             val sharkStyle = TextStyle(
                 fontFamily = FontFamily.Monospace,
@@ -145,10 +161,19 @@ fun DeepDuelGame(
             val sharkScale = (widthPx * 0.5f) /
                 sharkProbe.size.width.toFloat().coerceAtLeast(1f)
             val sharkFont = (10f * sharkScale).sp
+            val sharkWidth = sharkProbe.size.width * sharkScale
+            val sharkHeight = sharkProbe.size.height * sharkScale
+
+            val minSharkX = 70f
+            val maxSharkX = widthPx - 70f
+            val minSharkY = bossY + bossHeight + 80f
+            val maxSharkY = (heightPx - 150f).coerceAtLeast(minSharkY + 40f)
 
             fun freshFight(): DuelState = DuelState(
                 phase = DuelPhase.FIGHT,
                 sharkX = widthPx / 2f,
+                sharkY = maxSharkY,
+                facing = Facing.LEFT,
                 hearts = MAX_HEARTS,
                 bossHp = BOSS_HP,
                 attack = BossAttack.entries.random(),
@@ -188,8 +213,11 @@ fun DeepDuelGame(
                                 dt = dt,
                                 widthPx = widthPx,
                                 heightPx = heightPx,
-                                sharkY = sharkY,
-                                bossY = bossY
+                                bossY = bossY,
+                                minSharkX = minSharkX,
+                                maxSharkX = maxSharkX,
+                                minSharkY = minSharkY,
+                                maxSharkY = maxSharkY
                             )
                         }
                     }
@@ -239,30 +267,42 @@ fun DeepDuelGame(
                     .padding(top = with(density) { bossY.toDp() })
             )
 
-            if (state.phase == DuelPhase.FIGHT && state.stage == 2) {
-                Text(
-                    text = "\u25c9",
-                    color = colors.food,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 26.sp,
-                    modifier = Modifier
-                        .align(Alignment.TopCenter)
-                        .padding(top = with(density) { (bossY + bossProbe.size.height * bossScale + 6f).toDp() })
-                )
-            }
-
             Canvas(modifier = Modifier.fillMaxSize()) {
                 state.drops.forEach { drop ->
                     drawCircle(
                         color = colors.food,
                         radius = 9f,
-                        center = androidx.compose.ui.geometry.Offset(drop.x, drop.y)
+                        center = Offset(drop.x, drop.y)
+                    )
+                }
+                val weakPoint = state.weakPoint
+                if (weakPoint != null) {
+                    val pulse = 1f + 0.15f * sin(state.time * 6f)
+                    drawCircle(
+                        color = colors.food.copy(alpha = 0.9f),
+                        radius = 20f * pulse,
+                        center = weakPoint,
+                        style = Stroke(width = 4f)
+                    )
+                    drawCircle(
+                        color = colors.food,
+                        radius = 7f,
+                        center = weakPoint
                     )
                 }
             }
 
+            val targetAngle = when (state.facing) {
+                Facing.LEFT, Facing.RIGHT -> 0f
+                Facing.UP -> 90f
+                Facing.DOWN -> -90f
+            }
+            val rotation by animateFloatAsState(targetAngle, label = "sharkRotation")
+            val mirroredShark = remember { SHARK_NORMAL.mirror() }
+            val sharkArt = if (state.facing == Facing.RIGHT) mirroredShark else SHARK_NORMAL
+
             Text(
-                text = SHARK_NORMAL,
+                text = sharkArt,
                 color = if (state.invuln > 0f && (state.time * 10f).toInt() % 2 == 0) {
                     colors.shark.copy(alpha = 0.4f)
                 } else {
@@ -274,11 +314,10 @@ fun DeepDuelGame(
                 softWrap = false,
                 modifier = Modifier
                     .offset(
-                        x = with(density) {
-                            (state.sharkX - sharkProbe.size.width * sharkScale / 2f).toDp()
-                        },
-                        y = with(density) { sharkY.toDp() }
+                        x = with(density) { (state.sharkX - sharkWidth / 2f).toDp() },
+                        y = with(density) { (state.sharkY - sharkHeight / 2f).toDp() }
                     )
+                    .rotate(rotation)
             )
 
             val hearts = buildString {
@@ -310,7 +349,7 @@ fun DeepDuelGame(
             val warning = when {
                 state.phase != DuelPhase.FIGHT -> ""
                 state.stage == 0 -> "$attackLabel INCOMING"
-                state.stage == 2 -> "WEAK POINT · TAP TO BITE"
+                state.stage == 2 -> "WEAK POINT · SWIM INTO IT"
                 else -> ""
             }
             Text(
@@ -337,6 +376,7 @@ fun DeepDuelGame(
                         "ENTRY $DUEL_ENTRY_COST COINS · WIN $DUEL_WIN_REWARD",
                         "COINS $coins",
                         if (bestSeconds > 0) "BEST ${bestSeconds}s" else "BEST —",
+                        "DRAG TO SWIM · SWIM INTO THE WEAK POINT",
                         if (coins >= DUEL_ENTRY_COST) "TAP TO FIGHT" else "NEED $DUEL_ENTRY_COST COINS"
                     )
                 )
@@ -362,14 +402,34 @@ fun DeepDuelGame(
             Box(
                 modifier = Modifier
                     .fillMaxSize()
-                    .pointerInput(widthPx, heightPx, confirmExit) {
+                    .pointerInput(
+                        widthPx,
+                        heightPx,
+                        minSharkX,
+                        maxSharkX,
+                        minSharkY,
+                        maxSharkY,
+                        confirmExit
+                    ) {
                         detectDragGestures { change, dragAmount ->
                             change.consume()
                             if (confirmExit) return@detectDragGestures
                             if (state.phase != DuelPhase.FIGHT) return@detectDragGestures
+                            val dx = dragAmount.x
+                            val dy = dragAmount.y
+                            val facing = when {
+                                abs(dx) > abs(dy) + 2f ->
+                                    if (dx > 0f) Facing.RIGHT else Facing.LEFT
+                                abs(dy) > 2f ->
+                                    if (dy > 0f) Facing.DOWN else Facing.UP
+                                else -> state.facing
+                            }
                             state = state.copy(
-                                sharkX = (state.sharkX + dragAmount.x)
-                                    .coerceIn(70f, widthPx - 70f)
+                                sharkX = (state.sharkX + dx)
+                                    .coerceIn(minSharkX, maxSharkX),
+                                sharkY = (state.sharkY + dy)
+                                    .coerceIn(minSharkY, maxSharkY),
+                                facing = facing
                             )
                         }
                     }
@@ -384,7 +444,7 @@ fun DeepDuelGame(
                                         state.copy(message = "NEED $DUEL_ENTRY_COST COINS")
                                     }
                                 }
-                                DuelPhase.FIGHT -> biteBoss(state)
+                                DuelPhase.FIGHT -> state
                             }
                         }
                     }
@@ -441,20 +501,6 @@ private fun DuelCenter(
     }
 }
 
-private fun biteBoss(state: DuelState): DuelState {
-    if (state.phase != DuelPhase.FIGHT || state.biteCooldown > 0f) return state
-    return if (state.stage == 2) {
-        state.copy(
-            bossHp = state.bossHp - 1,
-            biteCooldown = BITE_COOLDOWN,
-            flash = 0.25f,
-            message = "BITE!"
-        )
-    } else {
-        state.copy(biteCooldown = 0.2f, message = "MISS")
-    }
-}
-
 private fun hurt(state: DuelState): DuelState = state.copy(
     hearts = state.hearts - 1,
     invuln = INVULN_SECONDS,
@@ -462,20 +508,38 @@ private fun hurt(state: DuelState): DuelState = state.copy(
     message = "HIT!"
 )
 
+private fun nextAttackState(state: DuelState, widthPx: Float): DuelState {
+    val next = BossAttack.entries.random()
+    val telegraph = if (state.bossHp <= 2) {
+        TELEGRAPH_SECONDS * 0.75f
+    } else {
+        TELEGRAPH_SECONDS
+    }
+    return state.copy(
+        attack = next,
+        stage = 0,
+        stageTime = telegraph,
+        slamX = 100f + Random.nextFloat() * (widthPx - 200f),
+        weakPoint = null
+    )
+}
+
 private fun advanceDuel(
     state: DuelState,
     dt: Float,
     widthPx: Float,
     heightPx: Float,
-    sharkY: Float,
-    bossY: Float
+    bossY: Float,
+    minSharkX: Float,
+    maxSharkX: Float,
+    minSharkY: Float,
+    maxSharkY: Float
 ): DuelState {
     if (state.phase != DuelPhase.FIGHT) return state
 
     var s = state.copy(
         time = state.time + dt,
         stageTime = state.stageTime - dt,
-        biteCooldown = (state.biteCooldown - dt).coerceAtLeast(0f),
         invuln = (state.invuln - dt).coerceAtLeast(0f),
         flash = (state.flash - dt).coerceAtLeast(0f)
     )
@@ -485,18 +549,38 @@ private fun advanceDuel(
         .filter { it.y < heightPx + 60f }
 
     if (s.attack == BossAttack.WHIRL && s.stage == 1) {
-        val center = widthPx / 2f
-        val pull = (center - s.sharkX) * 1.8f * dt
-        s = s.copy(sharkX = (s.sharkX + pull).coerceIn(70f, widthPx - 70f))
+        val centerX = widthPx / 2f
+        val centerY = heightPx / 2f
+        val pullX = (centerX - s.sharkX) * 1.6f * dt
+        val pullY = (centerY - s.sharkY) * 1.6f * dt
+        s = s.copy(
+            sharkX = (s.sharkX + pullX).coerceIn(minSharkX, maxSharkX),
+            sharkY = (s.sharkY + pullY).coerceIn(minSharkY, maxSharkY)
+        )
     }
 
     if (s.invuln <= 0f) {
         val hitDrop = drops.firstOrNull { drop ->
-            abs(drop.x - s.sharkX) < 46f && abs(drop.y - sharkY) < 70f
+            abs(drop.x - s.sharkX) < 46f && abs(drop.y - s.sharkY) < 60f
         }
         if (hitDrop != null) {
             drops = drops - hitDrop
             s = hurt(s)
+        }
+    }
+
+    val weakPoint = s.weakPoint
+    if (s.stage == 2 && weakPoint != null) {
+        val distance = hypot(s.sharkX - weakPoint.x, s.sharkY - weakPoint.y)
+        if (distance <= BITE_RADIUS) {
+            s = nextAttackState(
+                s.copy(
+                    bossHp = s.bossHp - 1,
+                    flash = 0.25f,
+                    message = "BITE!"
+                ),
+                widthPx
+            )
         }
     }
 
@@ -521,27 +605,32 @@ private fun advanceDuel(
                         BossAttack.SLAM -> if (abs(s.sharkX - s.slamX) < 90f) {
                             s = hurt(s)
                         }
-                        BossAttack.WHIRL -> if (abs(s.sharkX - widthPx / 2f) < 70f) {
+                        BossAttack.WHIRL -> if (
+                            hypot(
+                                s.sharkX - widthPx / 2f,
+                                s.sharkY - heightPx / 2f
+                            ) < 110f
+                        ) {
                             s = hurt(s)
                         }
                         BossAttack.INK -> Unit
                     }
                 }
-                s = s.copy(stage = 2, stageTime = OPENING_SECONDS)
+                val weakX = widthPx * (0.18f + Random.nextFloat() * 0.64f)
+                val weakTop = minSharkY + 20f
+                val weakBottom = (heightPx * 0.6f).coerceAtLeast(weakTop + 60f)
+                val weakY = weakTop + Random.nextFloat() * (weakBottom - weakTop)
+                s = s.copy(
+                    stage = 2,
+                    stageTime = OPENING_SECONDS,
+                    weakPoint = Offset(weakX, weakY)
+                )
             }
             else -> {
-                val next = BossAttack.entries.random()
-                val telegraph = if (s.bossHp <= 2) {
-                    TELEGRAPH_SECONDS * 0.75f
-                } else {
-                    TELEGRAPH_SECONDS
+                if (s.weakPoint != null) {
+                    s = s.copy(flash = 0.3f, message = "MISSED")
                 }
-                s = s.copy(
-                    attack = next,
-                    stage = 0,
-                    stageTime = telegraph,
-                    slamX = 100f + Random.nextFloat() * (widthPx - 200f)
-                )
+                s = nextAttackState(s, widthPx)
             }
         }
     }
