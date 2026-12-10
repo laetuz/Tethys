@@ -50,6 +50,12 @@ enum class AquariumPanel {
     SETTINGS
 }
 
+enum class MiniGame {
+    REEF_RUN,
+    BUBBLE_POPPER,
+    TIDAL_SERPENT
+}
+
 fun formatSharkAge(millis: Long): String {
     val totalMinutes = (millis / 60_000L).coerceAtLeast(0L)
     return when {
@@ -204,6 +210,7 @@ fun TerminalPanel(
 fun StatsPanel(
     fishEaten: Int,
     sharkAgeMillis: Long,
+    coins: Int,
     colors: AquariumColors,
     onClose: () -> Unit
 ) {
@@ -213,6 +220,7 @@ fun StatsPanel(
         StatRow("FISH EATEN", fishEaten.toString(), colors)
         StatRow("SHARK AGE", formatSharkAge(sharkAgeMillis), colors)
         StatRow("LEVEL", level.toString(), colors)
+        StatRow("COINS", coins.toString(), colors)
         if (toNext != null) {
             StatRow("TO LV ${level + 1}", "$toNext FISH", colors)
         } else {
@@ -307,12 +315,24 @@ fun LorePanel(
 
 @Composable
 fun MiniGamesPanel(
-    bestScore: Int,
+    reefBest: Int,
+    bubbleBest: Int,
+    serpentBest: Int,
+    coins: Int,
     colors: AquariumColors,
     onPlayReefRun: () -> Unit,
+    onPlayBubblePopper: () -> Unit,
+    onPlayTidalSerpent: () -> Unit,
     onClose: () -> Unit
 ) {
     TerminalPanel(title = "MINIGAMES", colors = colors, onClose = onClose) {
+        Text(
+            text = "COINS $coins",
+            color = colors.shark.copy(alpha = 0.75f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
         ActionRow(
             label = "REEF RUN",
             colors = colors,
@@ -326,17 +346,48 @@ fun MiniGamesPanel(
             modifier = Modifier.padding(bottom = 4.dp)
         )
         Text(
-            text = "BEST $bestScore",
+            text = "BEST $reefBest",
             color = colors.shark.copy(alpha = 0.7f),
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp,
             modifier = Modifier.padding(bottom = 10.dp)
         )
+        ActionRow(
+            label = "BUBBLE POPPER",
+            colors = colors,
+            onClick = onPlayBubblePopper
+        )
         Text(
-            text = "MORE GAMES SOON",
-            color = colors.shark.copy(alpha = 0.3f),
+            text = "Pop rising bubbles in 45 seconds; avoid the angler lure.",
+            color = colors.shark.copy(alpha = 0.5f),
             fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp
+            fontSize = 10.sp,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(
+            text = "BEST $bubbleBest",
+            color = colors.shark.copy(alpha = 0.7f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp,
+            modifier = Modifier.padding(bottom = 10.dp)
+        )
+        ActionRow(
+            label = "TIDAL SERPENT",
+            colors = colors,
+            onClick = onPlayTidalSerpent
+        )
+        Text(
+            text = "Guide the serpent, eat, and grow without biting yourself.",
+            color = colors.shark.copy(alpha = 0.5f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            modifier = Modifier.padding(bottom = 4.dp)
+        )
+        Text(
+            text = "BEST $serpentBest",
+            color = colors.shark.copy(alpha = 0.7f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp
         )
     }
 }

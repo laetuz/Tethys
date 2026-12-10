@@ -77,7 +77,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
     var isFullscreen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf<AquariumPanel?>(null) }
-    var activeGame by remember { mutableStateOf(false) }
+    var activeGame by remember { mutableStateOf<MiniGame?>(null) }
     val unlockedLore = unlockedLoreCount(state.totalFishEaten)
     val hasUnseenLore = state.eggPhase == EggPhase.HATCHED && unlockedLore > state.loreSeen
 
@@ -160,7 +160,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         LaunchedEffect(Unit) {
             while (isActive) {
                 withFrameNanos { _ ->
-                    if (!activeGame) viewModel.tick()
+                    if (activeGame == null) viewModel.tick()
                 }
             }
         }
@@ -253,7 +253,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             )
         }
 
-        if (!isFullscreen && !activeGame && state.eggPhase == EggPhase.HATCHED) {
+        if (!isFullscreen && activeGame == null && state.eggPhase == EggPhase.HATCHED) {
             val heartCount = (state.joy / 20f).toInt().coerceIn(0, 5)
             val hearts = buildString {
                 repeat(5) { index ->
@@ -283,7 +283,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             )
         }
 
-        if (!state.hasInteracted && !isFullscreen && !activeGame && state.eggPhase == EggPhase.HATCHED) {
+        if (!state.hasInteracted && !isFullscreen && activeGame == null && state.eggPhase == EggPhase.HATCHED) {
             val hintBottomPadding = with(density) {
                 (dirtHeightPx + bottomInsetPx).toDp()
             } + 16.dp
@@ -306,7 +306,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 .pointerInput(Unit) {
                     detectTapGestures(
                         onTap = { offset ->
-                            if (activeGame) return@detectTapGestures
+                            if (activeGame != null) return@detectTapGestures
                             if (isFullscreen) {
                                 isFullscreen = false
                                 fullscreenController.setFullscreen(false)
@@ -319,7 +319,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 .pointerInput(Unit) {
                     detectDragGestures(
                         onDragStart = { offset ->
-                            if (!isFullscreen && !activeGame &&
+                            if (!isFullscreen && activeGame == null &&
                                 state.eggPhase == EggPhase.HATCHED
                             ) {
                                 viewModel.beginDragIfOnShark(offset.x, offset.y)
@@ -334,7 +334,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 }
         )
 
-        if (!isFullscreen && !activeGame && activePanel == null &&
+        if (!isFullscreen && activeGame == null && activePanel == null &&
             state.eggPhase == EggPhase.HATCHED
         ) {
             val fabBottom = with(density) {
@@ -399,11 +399,12 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             }
         }
 
-        if (!isFullscreen && !activeGame && state.eggPhase == EggPhase.HATCHED) {
+        if (!isFullscreen && activeGame == null && state.eggPhase == EggPhase.HATCHED) {
             when (activePanel) {
                 AquariumPanel.STATS -> StatsPanel(
                     fishEaten = state.totalFishEaten,
                     sharkAgeMillis = nowMillis() - state.bornAtMillis,
+                    coins = state.coins,
                     colors = colors,
                     onClose = { activePanel = null }
                 )
@@ -414,11 +415,22 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     onClose = { activePanel = null }
                 )
                 AquariumPanel.MINIGAMES -> MiniGamesPanel(
-                    bestScore = state.reefBest,
+                    reefBest = state.reefBest,
+                    bubbleBest = state.bubbleBest,
+                    serpentBest = state.serpentBest,
+                    coins = state.coins,
                     colors = colors,
                     onPlayReefRun = {
                         activePanel = null
-                        activeGame = true
+                        activeGame = MiniGame.REEF_RUN
+                    },
+                    onPlayBubblePopper = {
+                        activePanel = null
+                        activeGame = MiniGame.BUBBLE_POPPER
+                    },
+                    onPlayTidalSerpent = {
+                        activePanel = null
+                        activeGame = MiniGame.TIDAL_SERPENT
                     },
                     onClose = { activePanel = null }
                 )
@@ -434,13 +446,26 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             }
         }
 
-        if (activeGame) {
-            ReefRunGame(
+        when (activeGame) {
+            MiniGame.REEF_RUN -> ReefRunGame(
                 colors = colors,
                 bestScore = state.reefBest,
                 onScore = { viewModel.submitReefScore(it) },
-                onExit = { activeGame = false }
+                onExit = { activeGame = null }
             )
+            MiniGame.BUBBLE_POPPER -> BubblePopperGame(
+                colors = colors,
+                bestScore = state.bubbleBest,
+                onScore = { viewModel.submitBubbleScore(it) },
+                onExit = { activeGame = null }
+            )
+            MiniGame.TIDAL_SERPENT -> TidalSerpentGame(
+                colors = colors,
+                bestScore = state.serpentBest,
+                onScore = { viewModel.submitSerpentScore(it) },
+                onExit = { activeGame = null }
+            )
+            null -> Unit
         }
     }
 }

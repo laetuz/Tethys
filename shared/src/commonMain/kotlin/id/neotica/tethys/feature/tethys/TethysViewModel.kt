@@ -63,7 +63,10 @@ class TethysViewModel(private val store: AquariumStore) {
                 0,
                 unlockedLoreCount(progress.totalFishEaten)
             ),
-            reefBest = progress.reefBest.coerceAtLeast(0)
+            reefBest = progress.reefBest.coerceAtLeast(0),
+            bubbleBest = progress.bubbleBest.coerceAtLeast(0),
+            serpentBest = progress.serpentBest.coerceAtLeast(0),
+            coins = progress.coins.coerceAtLeast(0)
         )
         lastNeedsCheckMillis = nowMillis()
     }
@@ -445,7 +448,10 @@ class TethysViewModel(private val store: AquariumStore) {
                     bornAtMillis = s.bornAtMillis,
                     savedAtMillis = now,
                     loreSeen = s.loreSeen,
-                    reefBest = s.reefBest
+                    reefBest = s.reefBest,
+                    bubbleBest = s.bubbleBest,
+                    serpentBest = s.serpentBest,
+                    coins = s.coins
                 )
             )
         }
@@ -844,7 +850,10 @@ class TethysViewModel(private val store: AquariumStore) {
                 bornAtMillis = s.bornAtMillis,
                 savedAtMillis = nowMillis(),
                 loreSeen = s.loreSeen,
-                reefBest = s.reefBest
+                reefBest = s.reefBest,
+                bubbleBest = s.bubbleBest,
+                serpentBest = s.serpentBest,
+                coins = s.coins
             )
         )
     }
@@ -860,7 +869,10 @@ class TethysViewModel(private val store: AquariumStore) {
             bornAtMillis = s.bornAtMillis,
             savedAtMillis = nowMillis(),
             loreSeen = s.loreSeen,
-            reefBest = s.reefBest
+            reefBest = s.reefBest,
+            bubbleBest = s.bubbleBest,
+            serpentBest = s.serpentBest,
+            coins = s.coins
         )
     }
 
@@ -883,7 +895,10 @@ class TethysViewModel(private val store: AquariumStore) {
                 0,
                 unlockedLoreCount(progress.totalFishEaten)
             ),
-            reefBest = progress.reefBest.coerceAtLeast(0)
+            reefBest = progress.reefBest.coerceAtLeast(0),
+            bubbleBest = progress.bubbleBest.coerceAtLeast(0),
+            serpentBest = progress.serpentBest.coerceAtLeast(0),
+            coins = progress.coins.coerceAtLeast(0)
         )
         _uiState.value = updated
         if (hatched) {
@@ -905,8 +920,33 @@ class TethysViewModel(private val store: AquariumStore) {
 
     fun submitReefScore(score: Int) {
         val s = _uiState.value
-        if (score <= s.reefBest) return
-        val updated = s.copy(reefBest = score)
+        val clean = score.coerceAtLeast(0)
+        val updated = s.copy(
+            reefBest = maxOf(s.reefBest, clean),
+            coins = s.coins + clean / 2
+        )
+        _uiState.value = updated
+        persist(updated)
+    }
+
+    fun submitBubbleScore(bubbles: Int) {
+        val s = _uiState.value
+        val clean = bubbles.coerceAtLeast(0)
+        val updated = s.copy(
+            bubbleBest = maxOf(s.bubbleBest, clean),
+            coins = s.coins + clean / 3
+        )
+        _uiState.value = updated
+        persist(updated)
+    }
+
+    fun submitSerpentScore(foods: Int) {
+        val s = _uiState.value
+        val clean = foods.coerceAtLeast(0)
+        val updated = s.copy(
+            serpentBest = maxOf(s.serpentBest, clean),
+            coins = s.coins + clean / 2
+        )
         _uiState.value = updated
         persist(updated)
     }

@@ -49,6 +49,9 @@ data class TethysUiState(
     val eggHeight: Float = 0f,
     val loreSeen: Int = 0,
     val reefBest: Int = 0,
+    val bubbleBest: Int = 0,
+    val serpentBest: Int = 0,
+    val coins: Int = 0,
     val angerTimer: Int = 0
 ) {
     val isBiting: Boolean get() = bitingTimer > 0f

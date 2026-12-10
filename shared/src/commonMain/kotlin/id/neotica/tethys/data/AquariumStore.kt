@@ -9,7 +9,10 @@ data class AquariumProgress(
     val bornAtMillis: Long = 0L,
     val savedAtMillis: Long = 0L,
     val loreSeen: Int = 0,
-    val reefBest: Int = 0
+    val reefBest: Int = 0,
+    val bubbleBest: Int = 0,
+    val serpentBest: Int = 0,
+    val coins: Int = 0
 )
 
 interface AquariumStore {
