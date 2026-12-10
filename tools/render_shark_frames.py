@@ -6,6 +6,7 @@ Parses SHARK_NORMAL..SHARK_NORMAL4 from shared/Shark.kt and generates:
   - shark_frame_{1..4}_ambient.png         (white, transparent)
   - dirt.png / dirt_ambient.png            (braille ground strip)
   - preview.png                            (450x450 picker preview)
+  - resources/screenshots/wear/watchface-active.png / watchface-ambient.png
 
 Uses DejaVu Sans (bundled with matplotlib) because it covers the Braille
 Patterns block used by the ASCII art. Ordinary spaces in the art are
@@ -165,16 +166,16 @@ def render_bubbles(font_path: str, color, frame: int) -> Image.Image:
     return image
 
 
-def render_preview(frame: Image.Image, dirt: Image.Image, font_path: str) -> Image.Image:
+def render_preview(frame: Image.Image, dirt: Image.Image, font_path: str, color) -> Image.Image:
     preview = Image.new("RGBA", (450, 450), (0, 0, 0, 255))
     draw = ImageDraw.Draw(preview)
 
     time_font = ImageFont.truetype(font_path, 58)
-    draw.text((225, 68), "12:34", font=time_font, fill=GREEN, anchor="mm")
+    draw.text((225, 68), "12:34", font=time_font, fill=color, anchor="mm")
 
     bubble_font = ImageFont.truetype(font_path, 22)
     for x, y in ((170, 250), (286, 304), (208, 214), (312, 172), (150, 330)):
-        draw.text((x, y), "\u00b0", font=bubble_font, fill=GREEN, anchor="mm")
+        draw.text((x, y), "\u00b0", font=bubble_font, fill=color, anchor="mm")
 
     target_width = 400
     scale = target_width / frame.width
@@ -187,7 +188,7 @@ def render_preview(frame: Image.Image, dirt: Image.Image, font_path: str) -> Ima
     )
 
     info_font = ImageFont.truetype(font_path, 30)
-    draw.text((225, 382), "85%  4231", font=info_font, fill=GREEN, anchor="mm")
+    draw.text((225, 382), "85%  4231", font=info_font, fill=color, anchor="mm")
     preview.alpha_composite(dirt, (0, 450 - dirt.height))
     return preview
 
@@ -207,7 +208,8 @@ def main() -> None:
 
     dirt = render_dirt(font_path, GREEN)
     dirt.save(OUT_DIR / "dirt.png")
-    render_dirt(font_path, WHITE).save(OUT_DIR / "dirt_ambient.png")
+    dirt_ambient = render_dirt(font_path, WHITE)
+    dirt_ambient.save(OUT_DIR / "dirt_ambient.png")
 
     for i in range(BUBBLE_FRAMES):
         render_bubbles(font_path, GREEN, i).save(OUT_DIR / f"bubbles_frame_{i + 1}.png")
@@ -216,8 +218,15 @@ def main() -> None:
         )
 
     frame_1 = render_art(arts[0], font_path, canvas, GREEN)
-    preview = render_preview(frame_1, dirt, font_path)
+    preview = render_preview(frame_1, dirt, font_path, GREEN)
     preview.save(OUT_DIR / "preview.png")
+
+    screenshot_dir = ROOT / "resources/screenshots/wear"
+    screenshot_dir.mkdir(parents=True, exist_ok=True)
+    preview.save(screenshot_dir / "watchface-active.png")
+    frame_1_ambient = render_art(arts[0], font_path, canvas, WHITE)
+    ambient = render_preview(frame_1_ambient, dirt_ambient, font_path, WHITE)
+    ambient.save(screenshot_dir / "watchface-ambient.png")
 
     print(f"font: {font_path}")
     print(f"frame size: {canvas[0]}x{canvas[1]} (aspect {canvas[0] / canvas[1]:.3f})")

@@ -36,6 +36,7 @@ kotlin {
             implementation(libs.compose.foundation)
             implementation(libs.compose.material3)
             implementation(libs.compose.ui)
+            implementation(compose.components.uiToolingPreview)
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
         }
@@ -73,7 +74,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         applicationId = "id.neotica.tethys"
         minSdk = 28
         targetSdk = 36
-        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 8
+        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 9
         versionName = "1.1.0"
     }
 
@@ -118,5 +119,15 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_11
         targetCompatibility = JavaVersion.VERSION_11
+    }
+}
+
+dependencies {
+    debugImplementation(compose.uiTooling)
+}
+
+compose.desktop {
+    application {
+        mainClass = "id.neotica.tethys.MainKt"
     }
 }

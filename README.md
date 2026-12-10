@@ -10,7 +10,7 @@
 
 <p align="center">
   <b>Tethys</b> is a cross-platform ASCII shark aquarium built with Kotlin Multiplatform + Compose Multiplatform.
-  The shark swims, eats fish, and idles across your phone, desktop, and wrist.
+  The shark swims, eats fish, idles across your phone, desktop, and wrist — and can be raised, petted, and taken into mini-games.
 </p>
 
 ---
@@ -51,23 +51,31 @@
 
 ## Features
 
-- **Swimming shark** — gentle sinusoidal bob with two-frame animation creates a fluid swimming illusion
-- **Egg birth** — a fresh install starts with a braille shark-egg case; tap it to crack it open and release the shark. That moment is the shark's birth (Stats age counts from hatch), and nothing is saved before it
-- **Sentient shark** — hunger, joy, and energy decay in real time (including offline); moods (happy / hungry / bored / sleepy / angry) drive its behavior and thought bubbles. Pet it to cheer it up, feed it to keep it full — a starving shark hunts fish on its own, and dragging it around too long makes it snap.
-- **Feelings text** — the HUD shows a short line describing the shark's current mood
-- **Live wallpaper** — an Android live wallpaper renders the same aquarium (theme, shark, fish, egg) behind your home screen; set it from Settings → `SET LIVE WALLPAPER`
-- **System menu** — a terminal-style FAB (bottom-right) opens stats (lifetime fish eaten, shark age, level), a deep-sea research lore feed that unlocks by level, locked lore slots, immersive fullscreen, and settings with backup/restore via clipboard code or an Android file export/import
-- **Levels & lore** — eating fish levels up the shark (Lv1–15); milestone logs (Lv 1/3/5/8/12/15) tell a cold research-log story that ends with the observer being recognized. Unseen entries mark the FAB with a dot until read
-- **REEF RUN mini-game** — guide the shark through scrolling coral gaps with taps; your best score is saved
-- **Hungry predator** — chase and eat little fish with AABB collision detection; fish respawn at random edges
-- **Four species** — schooling minnows, solo tuna, puffers that inflate when startled, and a rare angler fish that lures and hunts minnows (it can be eaten too); fish wander idly, compete with the shark for dropped food, and flee when it approaches
-- **Bite mechanics** — the shark opens its mouth when it catches a fish or when you tap it
-- **Touch aquarium** — tap the water to drop food (the shark chases it and fish are lured), tap a fish to scare it away, and drag the shark to steer it; green/cyan/amber colors switch from Settings
-- **Living tank** — fish flee the shark, school together, and seek nearby food; bubbles rise, seaweed sways from a textured dirt floor, and you can plant more
-- **Persistent stats** — fish-eaten count and theme survive relaunches (SharedPreferences on Android, `~/.tethys/aquarium.properties` on desktop)
-- **Braille mirroring** — hand-rolled `mirror()` extension swaps Braille dots to flip the shark left/right
-- **Watch face** — idle shark with time, battery & steps on Wear OS (Watch Face Format), turns white and freezes in ambient mode
-- **Three platforms** — single shared codebase targets Android, Desktop JVM, and Wear OS
+Screenshots live in [`resources/screenshots/`](resources/screenshots) and are captured from the phone emulator (540×1200), watch face (450×450), and desktop (790×597).
+
+| Preview | Feature |
+|---------|---------|
+| <img src="resources/screenshots/phone/aquarium-green.png" width="220" alt="Living aquarium"> | **Living aquarium** — a braille shark, schooling minnows, solo tuna, puffers, and a rare angler fish swim through rising bubbles and swaying seaweed above a textured dirt floor. Tap the water to feed, tap a fish to scare it, drag the shark to steer it. |
+| <img src="resources/screenshots/phone/aquarium-cyan.png" width="140" alt="Cyan theme"> <img src="resources/screenshots/phone/aquarium-amber.png" width="140" alt="Amber theme"> | **Three themes** — green, cyan, and amber palettes; switch them from Settings → `COLOR`. |
+| <img src="resources/screenshots/phone/egg-intact.png" width="140" alt="Egg intact"> <img src="resources/screenshots/phone/egg-cracking.png" width="140" alt="Egg cracking"> | **Egg birth** — a fresh install starts with a braille shark-egg case. Tap it to crack it open; that moment becomes the shark's birth (Stats age counts from hatch), and nothing is saved before it. |
+| <img src="resources/screenshots/phone/mood-hungry.png" width="100" alt="Hungry mood"> <img src="resources/screenshots/phone/mood-sleepy.png" width="100" alt="Sleepy mood"> <img src="resources/screenshots/phone/mood-bored.png" width="100" alt="Bored mood"> | **Sentient shark** — hunger, joy, and energy decay in real time (including offline). Moods (happy / hungry / bored / sleepy / angry) drive behavior, thought bubbles (`><>`, `z z z`, `?`, `♥`, `!!`), and a feelings line under the HUD. Pet it to cheer it up; dragging it around too long makes it snap. |
+| <img src="resources/screenshots/phone/stats.png" width="220" alt="Stats panel"> | **Stats & levels** — lifetime fish eaten, shark age, level, coins, and progress to the next level (Lv1–15). |
+| <img src="resources/screenshots/phone/lore-unlocked.png" width="140" alt="Lore unlocked"> <img src="resources/screenshots/phone/lore-sealed.png" width="140" alt="Lore sealed"> | **Levels & lore** — six research-log entries unlock at Lv 1/3/5/8/12/15, with sealed placeholders until then. The final entry interpolates your real stats. Unseen entries mark the FAB with a dot. |
+| <img src="resources/screenshots/phone/menu.png" width="220" alt="System menu"> | **System menu** — a terminal-style FAB opens Stats, Lore, Minigames, Fullscreen, and Settings. |
+| <img src="resources/screenshots/phone/minigames.png" width="220" alt="Minigames hub"> | **Minigames hub** — four games with persistent bests and a shared coin bank. |
+| <img src="resources/screenshots/phone/reef-run-playing.png" width="140" alt="Reef Run playing"> <img src="resources/screenshots/phone/reef-run-over.png" width="140" alt="Reef Run game over"> | **REEF RUN** — a flappy-style shark swims through scrolling coral gaps; tap to flap, score per gap, and chase your saved best. |
+| <img src="resources/screenshots/phone/bubble-popper-playing.png" width="220" alt="Bubble Popper"> | **BUBBLE POPPER** — 45 seconds of rising Canvas bubbles, combo multipliers, and a yellow angler lure that costs 3 seconds and resets your combo. |
+| <img src="resources/screenshots/phone/tidal-serpent-playing.png" width="220" alt="Tidal Serpent"> | **TIDAL SERPENT** — a 14×22 wrap-around snake; swipe to steer, eat, grow, and avoid biting yourself. |
+| <img src="resources/screenshots/phone/deep-duel-waves.png" width="100" alt="Deep Duel waves"> <img src="resources/screenshots/phone/deep-duel-boss.png" width="100" alt="Deep Duel boss"> <img src="resources/screenshots/phone/deep-duel-defeated.png" width="100" alt="Deep Duel defeated"> | **DEEP DUEL** — three underling waves (ember jellies cycle normal→red; spitter jellies fire poison bolts) before the Angler Queen. A bottom-right joystick drives 2D swimming; headbutt the weak-point dots around her ASCII to bite. She has 10 HP and grows more aggressive as HP drops. Eating underlings banks coins; clearing waves heals. |
+| <img src="resources/screenshots/phone/settings.png" width="220" alt="Settings panel"> | **Settings & backup** — color themes, live wallpaper launch, clipboard backup/restore, and Android file export/import. |
+| <img src="resources/screenshots/phone/fullscreen.png" width="220" alt="Fullscreen"> | **Fullscreen** — immersive mode hides the HUD and menu; the first tap exits (the screenshot shows the one-time system hint). |
+| <img src="resources/screenshots/phone/live-wallpaper.png" width="220" alt="Live wallpaper"> | **Live wallpaper** — an Android live wallpaper renders the same aquarium behind your home screen; set it from Settings → `SET LIVE WALLPAPER`. |
+| <img src="resources/screenshots/wear/watchface-active.png" width="180" alt="Watch face active"> <img src="resources/screenshots/wear/watchface-ambient.png" width="180" alt="Watch face ambient"> | **Watch face** — a Watch Face Format v1 face with time, battery, and steps; the shark swims with four frames and bubbles, then turns white and freezes in ambient mode. |
+| <img src="resources/screenshots/desktop/app.png" width="220" alt="Desktop app"> | **Desktop** — the same Compose UI runs on the JVM with a persistent `~/.tethys/aquarium.properties` store. |
+| — | **Braille mirroring** — a hand-rolled `mirror()` extension swaps braille dots to flip the shark and fish left/right. |
+| — | **Persistence** — fish eaten, theme, needs, birth time, lore, bests, and coins survive relaunches (SharedPreferences on Android, properties on desktop), with a `tethys1;…` backup code. |
+
+---
 
 ## Architecture
 
@@ -75,21 +83,32 @@
 Tethys
 ├── :shared                  # KMP library (androidTarget + jvm)
 │   └── commonMain
-│       ├── feature/tethys/  # TethysViewModel, TethysUiState, TethysScreen
-│       ├── ui/screen/characters/  # Shark, LittleFish, BrailleUtils
-│       └── ui/theme/        # TethysTheme, Color, Type
+│       ├── feature/tethys/        # TethysViewModel, TethysUiState, Lore, MoodText
+│       ├── data/                  # AquariumStore, AquariumBackup
+│       ├── ui/screen/characters/  # Shark, Fish, Egg, Seaweed, Bubble, DirtSurface
+│       ├── ui/theme/              # TethysTheme, AquariumPalette
+│       └── utils/                 # Braille mirroring, time
 │
 ├── :composeApp              # KMP app (Android + Desktop entry points)
-│   ├── androidMain/         # MainActivity, TethysApp (Koin)
-│   └── desktopMain/         # Main.kt (Koin + Compose window)
+│   ├── androidMain/         # MainActivity, TethysApp (Koin), live wallpaper
+│   ├── desktopMain/         # Main.kt (Koin + Compose window)
+│   └── commonMain/          # TethysScreen, overlays, previews
+│
+├── :games                   # KMP library (androidTarget + jvm)
+│   └── commonMain
+│       ├── ReefRunGame, BubblePopperGame, TidalSerpentGame, DeepDuelGame
+│       ├── GameChrome, MiniGame
+│       └── previews/
 │
 └── :watchFaceApp            # Watch Face Format face (resource-only, no code)
     └── src/main/
         ├── res/raw/watchface.xml  # Declarative scene, data sources, animation
-        └── res/drawable-nodpi/    # Pre-rendered ASCII shark frames + preview
+        └── res/drawable-nodpi/    # Pre-rendered braille shark frames + preview
 ```
 
-**Three modules. One shared core.** All game logic, state management, ASCII art, and themeing live in `:shared`. Platform modules only provide entry points and platform-specific rendering.
+**Four modules. One shared core.** All game logic, state management, ASCII art, and themeing live in `:shared`; the mini-games live in `:games`; platform modules provide entry points and platform-specific rendering.
+
+---
 
 ## Building
 
@@ -98,14 +117,18 @@ Tethys
 ./gradlew composeApp:assembleDebug
 
 # Desktop
-./gradlew composeApp:run
+./gradlew :composeApp:run
 
 # Watch face (APK for sideloading, or AAB for Play)
 ./gradlew :watchFaceApp:assembleDebug
 ./gradlew :watchFaceApp:bundleRelease
 ```
 
-> **Watch face note:** The face is a Watch Face Format v1 document (resource-only, `id.neotica.tethys`), required for Wear OS 5+ pickers and Play installs. Regenerate its ASCII frame assets with `python3 tools/render_shark_frames.py` (requires `pip install pillow matplotlib`).
+> **Watch face note:** the face is a Watch Face Format v1 document (resource-only, `id.neotica.tethys`), required for Wear OS 5+ pickers and Play installs. Regenerate its braille frame assets with `python3 tools/render_shark_frames.py` (requires `pip install pillow matplotlib`).
+
+> **Screenshots:** the README images are captured from a 1080×2400 emulator and resized into `resources/screenshots/phone/`. See `tools/capture_screenshots.sh` for the adb seeding/navigation flow; the watch-face previews are generated by `tools/render_shark_frames.py`.
+
+---
 
 ## Tech Stack
 
@@ -115,5 +138,6 @@ Tethys
 | UI | Compose Multiplatform 1.11.1 |
 | DI | Koin 4.2.1 |
 | Architecture | MVI (TethysViewModel → TethysUiState → TethysScreen) |
+| Games | `:games` KMP library (Compose canvas/text, frame loops) |
 | Watch face | Watch Face Format v1 (XML + pre-rendered PNG frames) |
 | Build | Gradle + AGP 9.2.1 + KMP plugin |

@@ -72,6 +72,11 @@ The project is split into four modules:
     ```bash
     python3 tools/render_wallpaper_preview.py
     ```
+*   **Regenerate README Screenshots** (requires a 1080×2400 emulator with the debug build installed):
+    ```bash
+    ./tools/capture_screenshots.sh
+    ```
+    Compose previews for the screens, panels, games, and characters live in the `previews/` packages of `:composeApp`, `:games`, and `:shared`.
 *   **Create a Release (GitHub Actions):**
     Push a version tag to trigger the CI/CD pipeline that builds both APKs and publishes a GitHub Release:
     ```bash
