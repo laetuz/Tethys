@@ -1,8 +1,12 @@
 package id.neotica.tethys.ui
 
 import android.app.Activity
+import android.app.WallpaperManager
+import android.content.ActivityNotFoundException
+import android.content.ComponentName
 import android.content.Context
 import android.content.ContextWrapper
+import android.content.Intent
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.runtime.Composable
@@ -15,6 +19,7 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.core.view.WindowCompat
 import androidx.core.view.WindowInsetsCompat
 import androidx.core.view.WindowInsetsControllerCompat
+import id.neotica.tethys.wallpaper.TethysWallpaperService
 
 private fun Context.findActivity(): Activity? {
     var current: Context = this
@@ -96,9 +101,42 @@ fun AndroidPlatformProviders(content: @Composable () -> Unit) {
         }
     }
 
+    val wallpaperLauncher = remember(context) {
+        object : WallpaperLauncher {
+            override val supported: Boolean = true
+
+            override fun openLiveWallpaperPreview(): Boolean {
+                val activity = context.findActivity() ?: return false
+                val component = ComponentName(
+                    context,
+                    TethysWallpaperService::class.java
+                )
+                val intent = Intent(WallpaperManager.ACTION_CHANGE_LIVE_WALLPAPER)
+                    .putExtra(
+                        WallpaperManager.EXTRA_LIVE_WALLPAPER_COMPONENT,
+                        component
+                    )
+                return try {
+                    activity.startActivity(intent)
+                    true
+                } catch (_: ActivityNotFoundException) {
+                    try {
+                        activity.startActivity(
+                            Intent(WallpaperManager.ACTION_LIVE_WALLPAPER_CHOOSER)
+                        )
+                        true
+                    } catch (_: ActivityNotFoundException) {
+                        false
+                    }
+                }
+            }
+        }
+    }
+
     CompositionLocalProvider(
         LocalFullscreenController provides fullscreenController,
         LocalBackupFileController provides backupFileController,
+        LocalWallpaperLauncher provides wallpaperLauncher,
         content = content
     )
 }

@@ -40,6 +40,7 @@ import id.neotica.tethys.data.AquariumProgress
 import id.neotica.tethys.data.decodeAquariumProgress
 import id.neotica.tethys.data.encodeAquariumProgress
 import id.neotica.tethys.ui.LocalBackupFileController
+import id.neotica.tethys.ui.LocalWallpaperLauncher
 import id.neotica.tethys.ui.theme.AquariumColors
 
 enum class AquariumPanel {
@@ -351,6 +352,7 @@ fun SettingsPanel(
 ) {
     val clipboard = LocalClipboardManager.current
     val backupFiles = LocalBackupFileController.current
+    val wallpaperLauncher = LocalWallpaperLauncher.current
     var message by remember { mutableStateOf<String?>(null) }
 
     TerminalPanel(title = "SETTINGS", colors = colors, onClose = onClose) {
@@ -366,6 +368,19 @@ fun SettingsPanel(
             colors = colors,
             onClick = onCycleTheme
         )
+        if (wallpaperLauncher.supported) {
+            ActionRow(
+                label = "SET LIVE WALLPAPER",
+                colors = colors,
+                onClick = {
+                    message = if (wallpaperLauncher.openLiveWallpaperPreview()) {
+                        "OPENING WALLPAPER PREVIEW"
+                    } else {
+                        "WALLPAPER PICKER UNAVAILABLE"
+                    }
+                }
+            )
+        }
         Spacer(modifier = Modifier.height(10.dp))
         Text(
             text = "DATA BACKUP",

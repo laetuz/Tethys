@@ -29,3 +29,17 @@ object NoOpBackupFileController : BackupFileController {
 val LocalBackupFileController = staticCompositionLocalOf<BackupFileController> {
     NoOpBackupFileController
 }
+
+interface WallpaperLauncher {
+    val supported: Boolean
+    fun openLiveWallpaperPreview(): Boolean
+}
+
+object NoOpWallpaperLauncher : WallpaperLauncher {
+    override val supported: Boolean = false
+    override fun openLiveWallpaperPreview(): Boolean = false
+}
+
+val LocalWallpaperLauncher = staticCompositionLocalOf<WallpaperLauncher> {
+    NoOpWallpaperLauncher
+}

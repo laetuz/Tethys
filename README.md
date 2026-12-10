@@ -55,7 +55,7 @@
 - **Egg birth** — a fresh install starts with a braille shark-egg case; tap it to crack it open and release the shark. That moment is the shark's birth (Stats age counts from hatch), and nothing is saved before it
 - **Sentient shark** — hunger, joy, and energy decay in real time (including offline); moods (happy / hungry / bored / sleepy / angry) drive its behavior and thought bubbles. Pet it to cheer it up, feed it to keep it full — a starving shark hunts fish on its own, and dragging it around too long makes it snap.
 - **Feelings text** — the HUD shows a short line describing the shark's current mood
-- **Live wallpaper** — an Android live wallpaper renders the same aquarium (theme, shark, fish, egg) behind your home screen
+- **Live wallpaper** — an Android live wallpaper renders the same aquarium (theme, shark, fish, egg) behind your home screen; set it from Settings → `SET LIVE WALLPAPER`
 - **System menu** — a terminal-style FAB (bottom-right) opens stats (lifetime fish eaten, shark age, level), a deep-sea research lore feed that unlocks by level, locked lore slots, immersive fullscreen, and settings with backup/restore via clipboard code or an Android file export/import
 - **Levels & lore** — eating fish levels up the shark (Lv1–15); milestone logs (Lv 1/3/5/8/12/15) tell a cold research-log story that ends with the observer being recognized. Unseen entries mark the FAB with a dot until read
 - **REEF RUN mini-game** — guide the shark through scrolling coral gaps with taps; your best score is saved
