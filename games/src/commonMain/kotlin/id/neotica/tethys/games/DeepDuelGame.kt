@@ -5,7 +5,6 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -17,6 +16,7 @@ import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.material3.Text
@@ -272,11 +272,16 @@ fun DeepDuelGame(
                 )
             }
             var confirmExit by remember { mutableStateOf(false) }
+            var stickVector by remember { mutableStateOf(Offset.Zero) }
+            var knobOffset by remember { mutableStateOf(Offset.Zero) }
             val confirmExitState by rememberUpdatedState(confirmExit)
             val eatUnderlingState by rememberUpdatedState(onEatUnderling)
+            val stickState by rememberUpdatedState(stickVector)
 
             LaunchedEffect(confirmExit) {
                 if (confirmExit) {
+                    stickVector = Offset.Zero
+                    knobOffset = Offset.Zero
                     delay(4000)
                     confirmExit = false
                 }
@@ -295,6 +300,7 @@ fun DeepDuelGame(
                         }
                         last = now
                         if (dt > 0f && !confirmExitState) {
+                            state = applyStick(state, stickState, dt, arena)
                             state = advanceDuel(
                                 state = state,
                                 dt = dt,
@@ -309,6 +315,10 @@ fun DeepDuelGame(
             LaunchedEffect(state.phase) {
                 if (state.phase == DuelPhase.WON) {
                     onWin(state.time.toInt().coerceAtLeast(1))
+                }
+                if (state.phase != DuelPhase.WAVES && state.phase != DuelPhase.FIGHT) {
+                    stickVector = Offset.Zero
+                    knobOffset = Offset.Zero
                 }
             }
 
@@ -519,13 +529,20 @@ fun DeepDuelGame(
                         "ENTRY $DUEL_ENTRY_COST COINS · WIN $DUEL_WIN_REWARD",
                         "COINS $coins",
                         if (bestSeconds > 0) "BEST ${bestSeconds}s" else "BEST —",
-                        "DRAG TO SWIM · HEADBUTT TO BITE",
-                        if (coins >= DUEL_ENTRY_COST) {
-                            "TAP TO FIGHT"
+                        "JOYSTICK TO SWIM · HEADBUTT TO BITE"
+                    ),
+                    actionLabel = if (coins >= DUEL_ENTRY_COST) {
+                        "FIGHT · $DUEL_ENTRY_COST COINS"
+                    } else {
+                        "NEED $DUEL_ENTRY_COST COINS"
+                    },
+                    onAction = {
+                        state = if (onPayEntry()) {
+                            freshEncounter()
                         } else {
-                            "NEED $DUEL_ENTRY_COST COINS"
+                            state.copy(message = "NEED $DUEL_ENTRY_COST COINS")
                         }
-                    )
+                    }
                 )
                 DuelPhase.BOSS_INTRO -> DuelCenter(
                     colors = colors,
@@ -535,59 +552,23 @@ fun DeepDuelGame(
                 else -> Unit
             }
 
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(
-                        widthPx,
-                        heightPx,
-                        arena.minSharkX,
-                        arena.maxSharkX,
-                        arena.minSharkY,
-                        arena.maxSharkY,
-                        confirmExit
-                    ) {
-                        detectDragGestures { change, dragAmount ->
-                            change.consume()
-                            if (confirmExit) return@detectDragGestures
-                            if (state.phase != DuelPhase.WAVES &&
-                                state.phase != DuelPhase.FIGHT
-                            ) {
-                                return@detectDragGestures
-                            }
-                            val dx = dragAmount.x
-                            val dy = dragAmount.y
-                            val facing = when {
-                                abs(dx) > abs(dy) + 2f ->
-                                    if (dx > 0f) Facing.RIGHT else Facing.LEFT
-                                abs(dy) > 2f ->
-                                    if (dy > 0f) Facing.DOWN else Facing.UP
-                                else -> state.facing
-                            }
-                            state = state.copy(
-                                sharkX = (state.sharkX + dx)
-                                    .coerceIn(arena.minSharkX, arena.maxSharkX),
-                                sharkY = (state.sharkY + dy)
-                                    .coerceIn(arena.minSharkY, arena.maxSharkY),
-                                facing = facing
-                            )
-                        }
-                    }
-                    .pointerInput(widthPx, heightPx, confirmExit) {
-                        detectTapGestures {
-                            if (confirmExit) return@detectTapGestures
-                            if (state.phase == DuelPhase.READY) {
-                                state = if (onPayEntry()) {
-                                    freshEncounter()
-                                } else {
-                                    state.copy(
-                                        message = "NEED $DUEL_ENTRY_COST COINS"
-                                    )
-                                }
-                            }
-                        }
-                    }
-            )
+            if (state.phase == DuelPhase.WAVES || state.phase == DuelPhase.FIGHT) {
+                DuelJoystick(
+                    colors = colors,
+                    knobOffset = knobOffset,
+                    onStick = { offset, vector ->
+                        knobOffset = offset
+                        stickVector = vector
+                    },
+                    onRelease = {
+                        knobOffset = Offset.Zero
+                        stickVector = Offset.Zero
+                    },
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(20.dp)
+                )
+            }
 
             GameCloseButton(
                 colors = colors,
@@ -660,7 +641,9 @@ fun DeepDuelGame(
 private fun DuelCenter(
     colors: AquariumColors,
     title: String,
-    lines: List<String>
+    lines: List<String>,
+    actionLabel: String? = null,
+    onAction: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -680,6 +663,14 @@ private fun DuelCenter(
                 color = colors.shark.copy(alpha = 0.7f),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 12.sp
+            )
+        }
+        if (actionLabel != null && onAction != null) {
+            Spacer(modifier = Modifier.height(14.dp))
+            GameActionButton(
+                label = actionLabel,
+                color = colors.shark,
+                onClick = onAction
             )
         }
     }
@@ -730,6 +721,102 @@ private fun DuelEndOverlay(
             restartLabel = restartLabel
         )
     }
+}
+
+@Composable
+private fun DuelJoystick(
+    colors: AquariumColors,
+    knobOffset: Offset,
+    onStick: (Offset, Offset) -> Unit,
+    onRelease: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    val density = LocalDensity.current
+    val maxTravel = with(density) { 36.dp.toPx() }
+    Box(
+        modifier = modifier
+            .size(180.dp)
+            .pointerInput(Unit) {
+                fun update(position: Offset) {
+                    val center = Offset(size.width / 2f, size.height / 2f)
+                    var offset = position - center
+                    val length = hypot(offset.x, offset.y)
+                    if (length > maxTravel) {
+                        offset = offset * (maxTravel / length)
+                    }
+                    val vector = if (maxTravel > 0f) {
+                        offset / maxTravel
+                    } else {
+                        Offset.Zero
+                    }
+                    onStick(offset, vector)
+                }
+                detectDragGestures(
+                    onDragStart = { update(it) },
+                    onDragEnd = { onRelease() },
+                    onDragCancel = { onRelease() }
+                ) { change, _ ->
+                    change.consume()
+                    update(change.position)
+                }
+            },
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(128.dp)) {
+            val center = Offset(size.width / 2f, size.height / 2f)
+            val baseRadius = size.minDimension / 2f - 2f
+            drawCircle(
+                color = colors.shark.copy(alpha = 0.35f),
+                radius = baseRadius,
+                center = center,
+                style = Stroke(width = 2f)
+            )
+            val knobCenter = center + knobOffset
+            val knobRadius = 28.dp.toPx()
+            drawCircle(
+                color = colors.shark.copy(alpha = 0.5f),
+                radius = knobRadius,
+                center = knobCenter
+            )
+            drawCircle(
+                color = colors.shark.copy(alpha = 0.85f),
+                radius = knobRadius,
+                center = knobCenter,
+                style = Stroke(width = 2f)
+            )
+        }
+    }
+}
+
+private fun applyStick(
+    state: DuelState,
+    stick: Offset,
+    dt: Float,
+    arena: DuelArena
+): DuelState {
+    if (state.phase != DuelPhase.WAVES && state.phase != DuelPhase.FIGHT) {
+        return state
+    }
+    val magnitude = hypot(stick.x, stick.y)
+    if (magnitude < 0.15f) return state
+    val strength = ((magnitude - 0.15f) / 0.85f).coerceIn(0f, 1f)
+    val speed = arena.heightPx * 0.40f * strength
+    val ux = stick.x / magnitude
+    val uy = stick.y / magnitude
+    val facing = when {
+        abs(ux) > abs(uy) + 0.15f ->
+            if (ux > 0f) Facing.RIGHT else Facing.LEFT
+        abs(uy) > 0.15f ->
+            if (uy > 0f) Facing.DOWN else Facing.UP
+        else -> state.facing
+    }
+    return state.copy(
+        sharkX = (state.sharkX + ux * speed * dt)
+            .coerceIn(arena.minSharkX, arena.maxSharkX),
+        sharkY = (state.sharkY + uy * speed * dt)
+            .coerceIn(arena.minSharkY, arena.maxSharkY),
+        facing = facing
+    )
 }
 
 private fun facingUnit(facing: Facing): Offset = when (facing) {

@@ -132,17 +132,18 @@ fun GameOverActions(
 }
 
 @Composable
-private fun OverActionButton(
+fun GameActionButton(
     label: String,
     color: Color,
-    onClick: () -> Unit
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
 ) {
     Box(
-        modifier = Modifier
+        modifier = modifier
             .height(48.dp)
             .border(1.dp, color.copy(alpha = 0.7f))
             .clickable(onClick = onClick)
-            .padding(horizontal = 16.dp),
+            .padding(horizontal = 18.dp),
         contentAlignment = Alignment.Center
     ) {
         Text(
@@ -152,4 +153,17 @@ private fun OverActionButton(
             fontSize = 13.sp
         )
     }
+}
+
+@Composable
+private fun OverActionButton(
+    label: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    GameActionButton(
+        label = label,
+        color = color,
+        onClick = onClick
+    )
 }
