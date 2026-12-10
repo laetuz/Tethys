@@ -9,22 +9,22 @@ private val MINNOW_LEFT = """
 """.trimIndent()
 
 private val TUNA_LEFT = """
-⠀⠀⢀⡤⠴⠺⡄⣠⠴⢺
-⠀⢾⣉⠀⠀⠀⣉⣹⣹⢸
-⠀⠀⠈⠉⠉⠭⠁⠉⠓⢾
+ ⠀⢀⡤⠤⠺⣄⠀⠀⢀⠞
+ ⠪⠀⠂⠀⠀⠀⠕⠒⠪⠀
+ ⠀⠈⠓⠒⠲⠋⠀⠀⠈⠳
 """.trimIndent()
 
 private val PUFFER_LEFT = """
-⠀⣠⠖⠒⠲⣄⠀⠀
-⠀⡇⠀⠀⠀⢸⢙⣿
-⠀⠙⠦⠤⠴⠋⠀⠀
+ ⣠⠖⠒⠲⣄⠀⠀
+ ⡇⠂⠀⠀⢸⠪⡇
+ ⠙⠦⠤⠴⠋⠀⠀
 """.trimIndent()
 
 private val PUFFER_INFLATED_LEFT = """
-⠠⢈⡴⠒⠒⢮⡀⠀⠀
-⠄⡏⠀⠀⠀⠀⢹⠠⣤
-⠠⠳⣄⠀⠀⢠⠞⠀⠀
-⠀⠈⠈⠙⠉⠉⠀⠀⠀
+⠠⢈⠖⠓⠚⠲⡁⠀⠀
+⠄⡏⠐⠀⠀⠀⢹⠪⡇
+⠠⠳⣄⠀⠀⣠⠞⠀⠀
+⠀⠐⠈⠋⠙⠁⠂⠀⠀
 """.trimIndent()
 
 private val MINNOW_RIGHT = MINNOW_LEFT.mirror()
