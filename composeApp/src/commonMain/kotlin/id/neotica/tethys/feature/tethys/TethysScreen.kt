@@ -482,6 +482,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 coins = state.coins,
                 bestSeconds = state.duelBest,
                 onPayEntry = { viewModel.tryStartDuel(DUEL_ENTRY_COST) },
+                onEatUnderling = { viewModel.awardCoins(1) },
                 onWin = { viewModel.submitDuelWin(it, DUEL_WIN_REWARD) },
                 onExit = { activeGame = null }
             )

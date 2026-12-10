@@ -12,6 +12,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
@@ -261,30 +263,7 @@ fun ReefRunGame(
                         fontSize = 11.sp
                     )
                 }
-                ReefPhase.DEAD -> Column(
-                    modifier = Modifier.align(Alignment.Center),
-                    horizontalAlignment = Alignment.CenterHorizontally
-                ) {
-                    Text(
-                        text = "GAME OVER",
-                        color = colors.shark,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 22.sp
-                    )
-                    Text(
-                        text = "SCORE ${state.score}",
-                        color = colors.shark.copy(alpha = 0.85f),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 14.sp
-                    )
-                    Text(
-                        text = "TAP TO RETRY",
-                        color = colors.shark.copy(alpha = 0.6f),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp
-                    )
-                }
-                ReefPhase.PLAYING -> Unit
+                ReefPhase.PLAYING, ReefPhase.DEAD -> Unit
             }
 
             Box(
@@ -302,11 +281,50 @@ fun ReefRunGame(
                                     spawnAccum = 0f
                                 )
                                 ReefPhase.PLAYING -> state.copy(playerVy = flapVelocity)
-                                ReefPhase.DEAD -> initialState()
+                                ReefPhase.DEAD -> state
                             }
                         }
                     }
             )
+
+            if (state.phase == ReefPhase.DEAD) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp),
+                    horizontalAlignment = Alignment.CenterHorizontally
+                ) {
+                    Text(
+                        text = "GAME OVER",
+                        color = colors.shark,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 22.sp
+                    )
+                    Text(
+                        text = "SCORE ${state.score}",
+                        color = colors.shark.copy(alpha = 0.85f),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp
+                    )
+                    Text(
+                        text = "BEST ${maxOf(bestScore, state.score)}",
+                        color = colors.shark.copy(alpha = 0.6f),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp
+                    )
+                    Spacer(modifier = Modifier.height(14.dp))
+                    GameOverActions(
+                        colors = colors,
+                        onRestart = {
+                            state = initialState().copy(
+                                phase = ReefPhase.PLAYING,
+                                playerVy = flapVelocity
+                            )
+                        },
+                        onQuit = onExit
+                    )
+                }
+            }
 
             GameCloseButton(
                 colors = colors,

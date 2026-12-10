@@ -105,3 +105,51 @@ private fun BarAction(
         )
     }
 }
+
+@Composable
+fun GameOverActions(
+    colors: AquariumColors,
+    onRestart: () -> Unit,
+    onQuit: () -> Unit,
+    modifier: Modifier = Modifier,
+    restartLabel: String = "RESTART"
+) {
+    Row(
+        modifier = modifier,
+        horizontalArrangement = Arrangement.spacedBy(12.dp)
+    ) {
+        OverActionButton(
+            label = restartLabel,
+            color = colors.shark,
+            onClick = onRestart
+        )
+        OverActionButton(
+            label = "QUIT",
+            color = colors.shark.copy(alpha = 0.65f),
+            onClick = onQuit
+        )
+    }
+}
+
+@Composable
+private fun OverActionButton(
+    label: String,
+    color: Color,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .height(48.dp)
+            .border(1.dp, color.copy(alpha = 0.7f))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 16.dp),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = color,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 13.sp
+        )
+    }
+}

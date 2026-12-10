@@ -74,7 +74,7 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         minSdk = 28
         targetSdk = 36
         versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 7
-        versionName = "1.1.0-beta.9"
+        versionName = "1.1.0-beta.10"
     }
 
     val hasReleaseKeys = keystoreProperty("storeFile")?.let { rootProject.file(it).exists() } == true

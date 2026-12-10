@@ -977,6 +977,14 @@ class TethysViewModel(private val store: AquariumStore) {
         persist(updated)
     }
 
+    fun awardCoins(amount: Int) {
+        if (amount <= 0) return
+        val s = _uiState.value
+        val updated = s.copy(coins = s.coins + amount)
+        _uiState.value = updated
+        persist(updated)
+    }
+
     private fun resolveMood(
         previous: SharkMood,
         hunger: Float,

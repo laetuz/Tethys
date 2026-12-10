@@ -13,6 +13,8 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.navigationBarsPadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
@@ -201,8 +203,35 @@ fun BubblePopperGame(
                         fontSize = 11.sp
                     )
                 }
-                PopperPhase.DONE -> Column(
-                    modifier = Modifier.align(Alignment.Center),
+                PopperPhase.PLAYING, PopperPhase.DONE -> Unit
+            }
+
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .pointerInput(widthPx, heightPx) {
+                        detectTapGestures { offset ->
+                            if (confirmExit) return@detectTapGestures
+                            state = when (state.phase) {
+                                PopperPhase.READY -> initialState().copy(
+                                    phase = PopperPhase.PLAYING
+                                )
+                                PopperPhase.PLAYING -> popBubble(
+                                    state,
+                                    offset.x,
+                                    offset.y
+                                )
+                                PopperPhase.DONE -> state
+                            }
+                        }
+                    }
+            )
+
+            if (state.phase == PopperPhase.DONE) {
+                Column(
+                    modifier = Modifier
+                        .align(Alignment.Center)
+                        .padding(horizontal = 24.dp),
                     horizontalAlignment = Alignment.CenterHorizontally
                 ) {
                     Text(
@@ -223,38 +252,18 @@ fun BubblePopperGame(
                         fontFamily = FontFamily.Monospace,
                         fontSize = 12.sp
                     )
-                    Text(
-                        text = "TAP TO RETRY",
-                        color = colors.shark.copy(alpha = 0.6f),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp
+                    Spacer(modifier = Modifier.height(14.dp))
+                    GameOverActions(
+                        colors = colors,
+                        onRestart = {
+                            state = initialState().copy(
+                                phase = PopperPhase.PLAYING
+                            )
+                        },
+                        onQuit = onExit
                     )
                 }
-                PopperPhase.PLAYING -> Unit
             }
-
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .pointerInput(widthPx, heightPx) {
-                        detectTapGestures { offset ->
-                            if (confirmExit) return@detectTapGestures
-                            state = when (state.phase) {
-                                PopperPhase.READY -> initialState().copy(
-                                    phase = PopperPhase.PLAYING
-                                )
-                                PopperPhase.PLAYING -> popBubble(
-                                    state,
-                                    offset.x,
-                                    offset.y
-                                )
-                                PopperPhase.DONE -> initialState().copy(
-                                    phase = PopperPhase.PLAYING
-                                )
-                            }
-                        }
-                    }
-            )
 
             GameCloseButton(
                 colors = colors,

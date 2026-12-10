@@ -147,8 +147,7 @@ fun TidalSerpentGame(
                     SerpentPhase.PLAYING ->
                         "FOOD ${state.score} · BEST ${maxOf(bestScore, state.score)}"
                     SerpentPhase.DEAD ->
-                        "GAME OVER · FOOD ${state.score} · +${state.score / 2} COINS · " +
-                            "SWIPE OR TAP TO RETRY"
+                        "GAME OVER · FOOD ${state.score} · +${state.score / 2} COINS"
                 },
                 color = colors.shark.copy(alpha = 0.8f),
                 fontFamily = FontFamily.Monospace,
@@ -184,7 +183,7 @@ fun TidalSerpentGame(
                         .pointerInput(Unit) {
                             detectTapGestures {
                                 if (confirmExit) return@detectTapGestures
-                                if (state.phase != SerpentPhase.PLAYING) {
+                                if (state.phase == SerpentPhase.READY) {
                                     state = initialSerpent().copy(
                                         phase = SerpentPhase.PLAYING
                                     )
@@ -211,7 +210,9 @@ fun TidalSerpentGame(
                                     } else {
                                         if (dy > 0f) Direction.DOWN else Direction.UP
                                     }
-                                    state = applyDirection(state, direction)
+                                    if (state.phase != SerpentPhase.DEAD) {
+                                        state = applyDirection(state, direction)
+                                    }
                                     dx = 0f
                                     dy = 0f
                                 }
@@ -229,6 +230,38 @@ fun TidalSerpentGame(
             }
 
             Spacer(modifier = Modifier.height(8.dp))
+        }
+
+        if (state.phase == SerpentPhase.DEAD) {
+            Column(
+                modifier = Modifier
+                    .align(Alignment.Center)
+                    .padding(horizontal = 24.dp),
+                horizontalAlignment = Alignment.CenterHorizontally
+            ) {
+                Text(
+                    text = "GAME OVER",
+                    color = colors.shark,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 22.sp
+                )
+                Text(
+                    text = "FOOD ${state.score} · +${state.score / 2} COINS",
+                    color = colors.shark.copy(alpha = 0.8f),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 13.sp
+                )
+                Spacer(modifier = Modifier.height(14.dp))
+                GameOverActions(
+                    colors = colors,
+                    onRestart = {
+                        state = initialSerpent().copy(
+                            phase = SerpentPhase.PLAYING
+                        )
+                    },
+                    onQuit = onExit
+                )
+            }
         }
 
         GameCloseButton(
