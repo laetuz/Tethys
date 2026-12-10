@@ -19,8 +19,8 @@ android {
         applicationId = "id.neotica.tethys"
         minSdk = 33
         targetSdk = 36
-        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 6
-        versionName = "1.0.9"
+        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 7
+        versionName = "1.1.0-beta.6"
     }
 
     val hasReleaseKeys = keystoreProperty("storeFile")?.let { rootProject.file(it).exists() } == true

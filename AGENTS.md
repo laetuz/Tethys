@@ -12,7 +12,7 @@ The project is split into three modules:
     *   *Targets:* `androidTarget` (produces APK) + `jvm("desktop")` (Desktop JVM app).
     *   *Transitive Dependency Quirk:* Even though `:composeApp` depends on `:shared`, KMP's variant resolution model does **not** transitively expose libraries across multiplatform module boundaries. You **must** duplicate explicit `implementation` declarations (such as Koin and Compose dependencies) in `:composeApp/build.gradle.kts`'s sourceSets so they are visible during compilation.
 *   **`:watchFaceApp`** — Watch Face Format (WFF) watch face, **resource-only** (`android:hasCode="false"`). This is the Wear OS deliverable of the `id.neotica.tethys` Play listing.
-    *   *Package:* `id.neotica.tethys`. `minSdk = 33` (WFF v1), `targetSdk = 36`, `versionCode = 4`.
+    *   *Package:* `id.neotica.tethys`. `minSdk = 33` (WFF v1), `targetSdk = 36`, `versionCode = 7`.
     *   No code, no dependencies. Assets are generated PNGs (see `tools/render_shark_frames.py`).
     *   *Play rule:* WFF resources must ship in an AAB **separate** from any Wear app logic bundle — the watch face module must never be merged into another app module.
     *   *Note:* The former `:wearApp` shark activity module was removed; the phone app (`:composeApp`) joins the same listing under the phone form factor later.
@@ -128,10 +128,13 @@ The project is split into three modules:
     *   `<property android:name="com.google.wear.watchface.format.version" android:value="1" />`
     *   `android.hardware.type.watch` uses-feature
 *   **Data Sources:** Time `[HOUR_0_23_Z]`/`[MINUTE_Z]`, battery `[BATTERY_PERCENT]`, steps `[STEP_COUNT]` — all system-provided, **no permissions or Health Services needed**.
-*   **Swim Animation:** Two pre-rendered PNG frames (green + white ambient variants) toggled by `<Condition>` on `[MILLISECOND] < 500` (2 fps). Bob is a `<Transform target="y" mode="BY">` triangle-wave expression on `[SECOND_MILLISECOND]` (±4 units).
+*   **Swim Animation:** Four pre-rendered PNG frames (green + white ambient variants) toggled by `<Condition>` on `[MILLISECOND]` quarters (250 ms each, 4 fps; play order 1→3→2→4 for a ping-pong swish). Bob is a `<Transform target="y" mode="BY">` triangle-wave expression on `[SECOND_MILLISECOND]` (±4 units).
+*   **Bubbles:** Eight pre-rendered bubble layers (green + white ambient) drawn behind the shark, toggled by `<Condition>` on `[SECOND] % 4` / `[MILLISECOND]` (500 ms cadence, 4 s loop). Bubbles are rendered by `tools/render_shark_frames.py` (not expression transforms — data-source transforms are inert on some WFF runtimes).
+*   **Dirt:** Static two-row braille ground strip (`dirt.png` / `dirt_ambient.png`, rendered from `DirtSurface.kt` patterns by `tools/render_shark_frames.py`) placed at the bottom, masked into a curved seabed by the round clip.
 *   **Ambient Mode:** Duplicate layers with `alpha="0"` + `<Variant mode="AMBIENT" target="alpha" value="255">` (green layers hide in ambient, white layers show). Millisecond expressions stop updating in ambient, freezing the frame.
-*   **ASCII Art Rendering:** `SHARK_NORMAL`/`SHARK_NORMAL2` are rendered to PNG by `tools/render_shark_frames.py` using DejaVu Sans (the mono DejaVu variant lacks Braille Patterns; regular DejaVu Sans has them at uniform 1500-unit advance). Ordinary spaces are normalized to U+2800 so the braille grid aligns.
-*   **Preview:** `res/xml/watch_face_info.xml` references `@drawable/preview` (450×450 PNG mock rendered by the same script).
+*   **ASCII Art Rendering:** `SHARK_NORMAL`..`SHARK_NORMAL4` and the `DirtSurface.kt` braille patterns are rendered to PNG by `tools/render_shark_frames.py` using DejaVu Sans (the mono DejaVu variant lacks Braille Patterns; regular DejaVu Sans has them at uniform 1500-unit advance). Ordinary spaces are normalized to U+2800 so the braille grid aligns.
+*   **Preview:** `res/xml/watch_face_info.xml` references `@drawable/preview` (450×450 PNG mock with time, shark, bubbles, stats, and dirt rendered by the same script).
+*   **Release line:** `:watchFaceApp` ships inside the `1.1.0-beta.x` GitHub prereleases (versionName matches `:composeApp`); it only becomes `1.1.0` / goes to Play when the user explicitly approves the stable release. Local `versionCode` must stay above Play-burned codes (3 and 4).
 
 ---
 
