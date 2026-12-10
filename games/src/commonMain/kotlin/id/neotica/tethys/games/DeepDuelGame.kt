@@ -64,8 +64,8 @@ private const val BOSS_HP = 10
 private const val MAX_HEARTS = 3
 private const val WAVE_COUNT = 3
 private const val BOSS_INTRO_SECONDS = 1.8f
-private const val BITE_RADIUS = 62f
-private const val UNDERLING_BITE_RADIUS = 54f
+private const val BITE_RADIUS = 76f
+private const val UNDERLING_BITE_RADIUS = 90f
 private const val UNDERLING_DANGER_RADIUS = 72f
 private const val EMBER_NORMAL = 2.2f
 private const val EMBER_WARN = 0.5f
@@ -228,8 +228,8 @@ fun DeepDuelGame(
             val spitterWidth = spitterProbe.size.width * spitterScale
             val spitterHeight = spitterProbe.size.height * spitterScale
 
-            val minSharkX = 70f
-            val maxSharkX = widthPx - 70f
+            val minSharkX = 0f
+            val maxSharkX = widthPx
             val minSharkY = bossY + bossHeight * 0.35f
             val maxSharkY = (heightPx - 150f).coerceAtLeast(minSharkY + 40f)
 
@@ -810,9 +810,13 @@ private fun applyStick(
             if (uy > 0f) Facing.DOWN else Facing.UP
         else -> state.facing
     }
+    val range = arena.maxSharkX - arena.minSharkX
+    var nextX = state.sharkX + ux * speed * dt
+    if (range > 0f) {
+        nextX = ((nextX - arena.minSharkX) % range + range) % range + arena.minSharkX
+    }
     return state.copy(
-        sharkX = (state.sharkX + ux * speed * dt)
-            .coerceIn(arena.minSharkX, arena.maxSharkX),
+        sharkX = nextX,
         sharkY = (state.sharkY + uy * speed * dt)
             .coerceIn(arena.minSharkY, arena.maxSharkY),
         facing = facing
