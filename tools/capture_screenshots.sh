@@ -80,6 +80,8 @@ seed 43 0 80 80 80 13 0; launch; shot egg-intact
 tap 540 2185; sleep 2; shot egg-cracking
 
 # --- Menu + panels -----------------------------------------------------------
+# NOTE: 1.2.0-beta.2 moved the + into the bottom nav bar and centered the menu;
+# the 964,2167 taps below are stale and need re-checking on the emulator.
 seed 43 0; launch
 tap 964 2167; sleep 1; shot menu
 tap 801 1593; sleep 2; shot stats

@@ -1,5 +1,7 @@
 package id.neotica.tethys.feature.tethys
 
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
@@ -11,12 +13,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
@@ -32,7 +36,9 @@ import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
@@ -55,6 +61,7 @@ import id.neotica.tethys.games.TidalSerpentGame
 import id.neotica.tethys.ui.LocalFullscreenController
 import id.neotica.tethys.ui.screen.characters.Bubble
 import id.neotica.tethys.ui.screen.characters.DirtSurface
+import id.neotica.tethys.ui.screen.characters.GlassRipple
 import id.neotica.tethys.ui.screen.characters.TankDecoration
 import id.neotica.tethys.ui.screen.characters.tankDecorations
 import id.neotica.tethys.ui.screen.characters.Egg
@@ -88,6 +95,8 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
     var menuOpen by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf<AquariumPanel?>(null) }
     var activeGame by remember { mutableStateOf<MiniGame?>(null) }
+    var reefSection by remember { mutableIntStateOf(TethysConfig.REEF_SECTIONS / 2) }
+    var feeding by remember { mutableStateOf(false) }
     val unlockedLore = unlockedLoreCount(state.totalFishEaten)
     val hasUnseenLore = state.eggPhase == EggPhase.HATCHED && unlockedLore > state.loreSeen
 
@@ -100,6 +109,10 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
         lastScore = state.totalFishEaten
+    }
+
+    LaunchedEffect(state.foodCount) {
+        if (state.foodCount <= 0) feeding = false
     }
 
     LaunchedEffect(density) {
@@ -164,8 +177,18 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         }
         val dirtHeightPx = with(density) { 24.dp.toPx() }
         val waterBottomY = (heightPx - bottomInsetPx - dirtHeightPx).coerceAtLeast(0f)
+        val worldWidthPx = widthPx * TethysConfig.REEF_SECTIONS
+        val cameraOffsetPx by animateFloatAsState(
+            targetValue = reefSection * widthPx,
+            animationSpec = tween(durationMillis = 280),
+            label = "reefCamera"
+        )
 
-        viewModel.setBounds(widthPx = widthPx, heightPx = waterBottomY)
+        viewModel.setBounds(
+            widthPx = widthPx,
+            heightPx = waterBottomY,
+            sections = TethysConfig.REEF_SECTIONS
+        )
 
         LaunchedEffect(Unit) {
             while (isActive) {
@@ -183,124 +206,148 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             color = colors.ground
         )
 
-        val decorationStyle = TextStyle(
-            fontFamily = FontFamily.Monospace,
-            fontSize = 12.sp,
-            lineHeight = 12.sp
-        )
-        tankDecorations
-            .filter { it.id in state.ownedItems }
-            .forEach { decoration ->
-                val measured = remember(decoration.art) {
-                    textMeasurer.measure(
-                        AnnotatedString(decoration.art),
-                        decorationStyle
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clipToBounds()
+        ) {
+            Box(
+                modifier = Modifier
+                    .requiredWidth(with(density) { worldWidthPx.toDp() })
+                    .fillMaxHeight()
+                    .graphicsLayer { translationX = -cameraOffsetPx }
+            ) {
+                val decorationStyle = TextStyle(
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 12.sp,
+                    lineHeight = 12.sp
+                )
+                tankDecorations
+                    .filter { it.id in state.ownedItems }
+                    .forEach { decoration ->
+                        val measured = remember(decoration.art) {
+                            textMeasurer.measure(
+                                AnnotatedString(decoration.art),
+                                decorationStyle
+                            )
+                        }
+                        TankDecoration(
+                            art = decoration.art,
+                            x = worldWidthPx * decoration.xFraction - measured.size.width / 2f,
+                            y = waterBottomY - measured.size.height,
+                            color = decorationColor(decoration.id, colors)
+                        )
+                    }
+
+                state.plants.forEach { plant ->
+                    Seaweed(
+                        x = plant.x,
+                        bottomY = waterBottomY,
+                        height = plant.height,
+                        variant = plant.glyphVariant,
+                        phase = plant.phase,
+                        frameCount = state.frameCount,
+                        color = colors.plant
                     )
                 }
-                TankDecoration(
-                    art = decoration.art,
-                    x = widthPx * decoration.xFraction - measured.size.width / 2f,
-                    y = waterBottomY - measured.size.height,
-                    color = decorationColor(decoration.id, colors)
-                )
-            }
 
-        state.plants.forEach { plant ->
-            Seaweed(
-                x = plant.x,
-                bottomY = waterBottomY,
-                height = plant.height,
-                variant = plant.glyphVariant,
-                phase = plant.phase,
-                frameCount = state.frameCount,
-                color = colors.plant
-            )
-        }
+                state.bubbles.forEach { bubble ->
+                    Bubble(x = bubble.x, y = bubble.y, color = colors.bubble)
+                }
 
-        state.bubbles.forEach { bubble ->
-            Bubble(x = bubble.x, y = bubble.y, color = colors.bubble)
-        }
+                state.food.forEach { food ->
+                    Food(x = food.x, y = food.y, color = colors.food, fontSize = 18.sp)
+                }
 
-        state.food.forEach { food ->
-            Food(x = food.x, y = food.y, color = colors.food, fontSize = 18.sp)
-        }
+                state.fish.forEach { fish ->
+                    if (fish.alive) {
+                        Fish(
+                            species = fish.species,
+                            x = fish.x,
+                            y = fish.y,
+                            velocityX = fish.velocityX,
+                            puffed = fish.puffedTimer > 0,
+                            color = colors.fishColor(fish.species),
+                            lureOn = (state.frameCount / 30f).toInt() % 2 == 0
+                        )
+                    }
+                }
 
-        state.fish.forEach { fish ->
-            if (fish.alive) {
-                Fish(
-                    species = fish.species,
-                    x = fish.x,
-                    y = fish.y,
-                    velocityX = fish.velocityX,
-                    puffed = fish.puffedTimer > 0,
-                    color = colors.fishColor(fish.species),
-                    lureOn = (state.frameCount / 30f).toInt() % 2 == 0
-                )
-            }
-        }
-
-        if (state.eggPhase != EggPhase.HATCHED) {
-            val wobble = sin(state.frameCount * 0.09f) * 2.5f
-            Egg(
-                x = state.eggX + wobble,
-                y = state.eggY,
-                art = eggArt(state.eggPhase, (state.frameCount / 5f).toInt()),
-                color = colors.shark,
-                fontSize = 12.sp
-            )
-            val blink = (0.55f + 0.45f * sin(state.frameCount * 0.07f)).coerceIn(0.15f, 1f)
-            val promptY = (state.eggY - with(density) { 20.dp.toPx() })
-                .coerceAtLeast(topInsetPx + 8f)
-            Text(
-                text = "TAP THE EGG TO HATCH",
-                color = colors.shark.copy(alpha = blink),
-                fontFamily = FontFamily.Monospace,
-                fontSize = 11.sp,
-                textAlign = TextAlign.Center,
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .offset(y = with(density) { promptY.toDp() })
-            )
-        }
-
-        if (state.eggPhase == EggPhase.HATCHED) {
-            Shark(
-                x = state.sharkX,
-                y = state.sharkY,
-                velocityX = state.velocityX,
-                isBiting = state.isBiting,
-                frameCount = state.frameCount,
-                color = colors.shark,
-                onSizeChanged = { viewModel.updateTextSize(it) },
-                fontSize = SHARK_FONT_SIZE.sp
-            )
-            if ("crown" in state.ownedItems) {
-                Text(
-                    text = "♛",
-                    color = colors.food,
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 14.sp,
-                    modifier = Modifier.offset(
-                        x = with(density) {
-                            (state.sharkX + state.textSize.width * 0.42f).toDp()
-                        },
-                        y = with(density) {
-                            (state.sharkY - 24f)
-                                .coerceAtLeast(topInsetPx + 4f)
-                                .toDp()
-                        }
+                if (state.eggPhase != EggPhase.HATCHED) {
+                    val wobble = sin(state.frameCount * 0.09f) * 2.5f
+                    Egg(
+                        x = state.eggX + wobble,
+                        y = state.eggY,
+                        art = eggArt(state.eggPhase, (state.frameCount / 5f).toInt()),
+                        color = colors.shark,
+                        fontSize = 12.sp
                     )
-                )
-            }
-        }
+                    val blink = (0.55f + 0.45f * sin(state.frameCount * 0.07f)).coerceIn(0.15f, 1f)
+                    val promptY = (state.eggY - with(density) { 20.dp.toPx() })
+                        .coerceAtLeast(topInsetPx + 8f)
+                    Text(
+                        text = "TAP THE EGG TO HATCH",
+                        color = colors.shark.copy(alpha = blink),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 11.sp,
+                        textAlign = TextAlign.Center,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .offset(y = with(density) { promptY.toDp() })
+                    )
+                }
 
-        state.thought?.let { thought ->
-            ThoughtBubble(
-                x = state.sharkX + state.textSize.width * 0.65f,
-                y = (state.sharkY - 26f).coerceAtLeast(topInsetPx + 8f),
-                text = thought,
-                color = colors.shark
-            )
+                if (state.eggPhase == EggPhase.HATCHED) {
+                    Shark(
+                        x = state.sharkX,
+                        y = state.sharkY,
+                        velocityX = state.velocityX,
+                        isBiting = state.isBiting,
+                        frameCount = state.frameCount,
+                        color = colors.shark,
+                        onSizeChanged = { viewModel.updateTextSize(it) },
+                        fontSize = SHARK_FONT_SIZE.sp
+                    )
+                    if ("crown" in state.ownedItems) {
+                        Text(
+                            text = "♛",
+                            color = colors.food,
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 14.sp,
+                            modifier = Modifier.offset(
+                                x = with(density) {
+                                    (state.sharkX + state.textSize.width * 0.42f).toDp()
+                                },
+                                y = with(density) {
+                                    (state.sharkY - 24f)
+                                        .coerceAtLeast(topInsetPx + 4f)
+                                        .toDp()
+                                }
+                            )
+                        )
+                    }
+                }
+
+                state.thought?.let { thought ->
+                    ThoughtBubble(
+                        x = state.sharkX + state.textSize.width * 0.65f,
+                        y = (state.sharkY - 26f).coerceAtLeast(topInsetPx + 8f),
+                        text = thought,
+                        color = colors.shark
+                    )
+                }
+
+                state.ripples.forEach { ripple ->
+                    GlassRipple(
+                        x = ripple.x,
+                        y = ripple.y,
+                        progress = ((state.frameCount - ripple.spawnFrame) /
+                            TethysConfig.GLASS_RIPPLE_LIFETIME_FRAMES).coerceIn(0f, 1f),
+                        color = colors.shark,
+                        modifier = Modifier.fillMaxSize()
+                    )
+                }
+            }
         }
 
         if (!isFullscreen && activeGame == null && state.eggPhase == EggPhase.HATCHED) {
@@ -336,9 +383,9 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         if (!state.hasInteracted && !isFullscreen && activeGame == null && state.eggPhase == EggPhase.HATCHED) {
             val hintBottomPadding = with(density) {
                 (dirtHeightPx + bottomInsetPx).toDp()
-            } + 16.dp
+            } + 70.dp
             Text(
-                text = "tap water to feed · tap shark to pet · tap fish to scare · drag shark",
+                text = "tap glass · FOOD to feed · tap shark to pet · fish to scare",
                 color = colors.shark.copy(alpha = 0.45f),
                 fontFamily = FontFamily.Monospace,
                 fontSize = 10.sp,
@@ -361,7 +408,12 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                                 isFullscreen = false
                                 fullscreenController.setFullscreen(false)
                             } else {
-                                viewModel.tap(offset.x, offset.y)
+                                val worldX = offset.x + cameraOffsetPx
+                                if (feeding && state.eggPhase == EggPhase.HATCHED) {
+                                    viewModel.feedAt(worldX, offset.y)
+                                } else {
+                                    viewModel.tap(worldX, offset.y)
+                                }
                             }
                         }
                     )
@@ -372,14 +424,20 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                             if (!isFullscreen && activeGame == null &&
                                 state.eggPhase == EggPhase.HATCHED
                             ) {
-                                viewModel.beginDragIfOnShark(offset.x, offset.y)
+                                viewModel.beginDragIfOnShark(
+                                    offset.x + cameraOffsetPx,
+                                    offset.y
+                                )
                             }
                         },
                         onDragEnd = { viewModel.endDragShark() },
                         onDragCancel = { viewModel.endDragShark() }
                     ) { change, _ ->
                         change.consume()
-                        viewModel.dragShark(change.position.x, change.position.y)
+                        viewModel.dragShark(
+                            change.position.x + cameraOffsetPx,
+                            change.position.y
+                        )
                     }
                 }
         )
@@ -387,9 +445,9 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         if (!isFullscreen && activeGame == null && activePanel == null &&
             state.eggPhase == EggPhase.HATCHED
         ) {
-            val fabBottom = with(density) {
+            val barBottom = with(density) {
                 (dirtHeightPx + bottomInsetPx).toDp()
-            } + 12.dp
+            } + 8.dp
 
             if (menuOpen) {
                 Box(
@@ -405,10 +463,11 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
 
             Column(
                 modifier = Modifier
-                    .align(Alignment.BottomEnd)
-                    .padding(end = 16.dp)
-                    .padding(bottom = fabBottom),
-                horizontalAlignment = Alignment.End
+                    .align(Alignment.BottomCenter)
+                    .fillMaxWidth()
+                    .padding(horizontal = 8.dp)
+                    .padding(bottom = barBottom),
+                horizontalAlignment = Alignment.CenterHorizontally
             ) {
                 if (menuOpen) {
                     AquariumMenu(
@@ -444,11 +503,33 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
-                AquariumFab(
-                    open = menuOpen,
+                AquariumNavBar(
+                    foodCount = state.foodCount,
+                    feeding = feeding,
+                    canGoLeft = reefSection > 0,
+                    canGoRight = reefSection < TethysConfig.REEF_SECTIONS - 1,
+                    menuOpen = menuOpen,
                     hasNewBadge = hasUnseenLore,
                     colors = colors,
-                    onClick = { menuOpen = !menuOpen }
+                    onPrev = { if (reefSection > 0) reefSection -= 1 },
+                    onNext = { if (reefSection < TethysConfig.REEF_SECTIONS - 1) reefSection += 1 },
+                    onFood = {
+                        if (state.foodCount > 0) {
+                            feeding = !feeding
+                        } else {
+                            menuOpen = false
+                            activePanel = AquariumPanel.SHOP
+                        }
+                    },
+                    onStore = {
+                        menuOpen = false
+                        activePanel = AquariumPanel.SHOP
+                    },
+                    onGames = {
+                        menuOpen = false
+                        activePanel = AquariumPanel.MINIGAMES
+                    },
+                    onMenu = { menuOpen = !menuOpen }
                 )
             }
         }
@@ -501,8 +582,10 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 AquariumPanel.SHOP -> ShopPanel(
                     coins = state.coins,
                     ownedItems = state.ownedItems,
+                    foodCount = state.foodCount,
                     colors = colors,
                     onBuy = { viewModel.buyItem(it) },
+                    onBuyFood = { viewModel.buyFood() },
                     onClose = { activePanel = null }
                 )
                 AquariumPanel.SETTINGS -> SettingsPanel(

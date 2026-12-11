@@ -25,6 +25,7 @@ data class TethysUiState(
     val frameCount: Float = 0f,
     val fish: List<FishState> = emptyList(),
     val food: List<FoodState> = emptyList(),
+    val ripples: List<GlassRippleState> = emptyList(),
     val bubbles: List<BubbleState> = emptyList(),
     val plants: List<PlantState> = emptyList(),
     val totalFishEaten: Int = 0,
@@ -55,6 +56,7 @@ data class TethysUiState(
     val pearlBest: Int = 0,
     val coins: Int = 0,
     val ownedItems: Set<String> = emptySet(),
+    val foodCount: Int = 0,
     val angerTimer: Int = 0
 ) {
     val isBiting: Boolean get() = bitingTimer > 0f
@@ -76,6 +78,12 @@ data class FishState(
 )
 
 data class FoodState(
+    val x: Float,
+    val y: Float,
+    val spawnFrame: Float
+)
+
+data class GlassRippleState(
     val x: Float,
     val y: Float,
     val spawnFrame: Float

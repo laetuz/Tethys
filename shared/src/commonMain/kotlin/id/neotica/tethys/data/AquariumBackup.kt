@@ -21,6 +21,7 @@ fun encodeAquariumProgress(progress: AquariumProgress): String = buildString {
     append(";pb=").append(progress.pearlBest)
     append(";c=").append(progress.coins)
     append(";ow=").append(progress.ownedItems)
+    append(";fd=").append(progress.foodCount)
 }
 
 fun decodeAquariumProgress(code: String): AquariumProgress? {
@@ -48,6 +49,7 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
     val pearlBest = (fields["pb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val coins = (fields["c"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val ownedItems = fields["ow"] ?: ""
+    val foodCount = (fields["fd"]?.toIntOrNull() ?: 0).coerceIn(0, MAX_PELLETS)
     val owned = parseOwnedItems(ownedItems)
     val normalizedTheme = ((theme % THEME_COUNT) + THEME_COUNT) % THEME_COUNT
     val safeTheme = if (isThemeOwned(normalizedTheme, owned)) normalizedTheme else 0
@@ -68,6 +70,7 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
         duelBest = duelBest,
         pearlBest = pearlBest,
         coins = coins,
-        ownedItems = ownedItems
+        ownedItems = ownedItems,
+        foodCount = foodCount
     )
 }

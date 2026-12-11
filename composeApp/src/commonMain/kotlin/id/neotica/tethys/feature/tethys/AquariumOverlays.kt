@@ -1,5 +1,6 @@
 package id.neotica.tethys.feature.tethys
 
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -10,6 +11,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -31,12 +33,15 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.neotica.tethys.data.AquariumProgress
+import id.neotica.tethys.data.PELLET_BUNDLE_SIZE
+import id.neotica.tethys.data.PELLET_PRICE
 import id.neotica.tethys.data.PurchaseResult
 import id.neotica.tethys.data.ShopItem
 import id.neotica.tethys.data.ShopItemKind
@@ -103,6 +108,160 @@ fun AquariumFab(
 }
 
 @Composable
+fun AquariumNavBar(
+    foodCount: Int,
+    feeding: Boolean,
+    canGoLeft: Boolean,
+    canGoRight: Boolean,
+    menuOpen: Boolean,
+    hasNewBadge: Boolean,
+    colors: AquariumColors,
+    onPrev: () -> Unit,
+    onNext: () -> Unit,
+    onFood: () -> Unit,
+    onStore: () -> Unit,
+    onGames: () -> Unit,
+    onMenu: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(50.dp)
+            .background(Color.Black)
+            .border(1.dp, colors.shark.copy(alpha = 0.5f)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        SectionArrow(
+            pointsRight = false,
+            enabled = canGoLeft,
+            colors = colors,
+            onClick = onPrev
+        )
+        NavBarDivider(colors)
+        NavBarSegment(
+            label = "FOOD \u00d7$foodCount",
+            selected = feeding,
+            accent = colors.food,
+            colors = colors,
+            onClick = onFood,
+            modifier = Modifier.weight(1.25f)
+        )
+        NavBarDivider(colors)
+        NavBarSegment(
+            label = "STORE",
+            selected = false,
+            accent = colors.shark,
+            colors = colors,
+            onClick = onStore,
+            modifier = Modifier.weight(1f)
+        )
+        NavBarDivider(colors)
+        NavBarSegment(
+            label = "GAMES",
+            selected = false,
+            accent = colors.shark,
+            colors = colors,
+            onClick = onGames,
+            modifier = Modifier.weight(1f)
+        )
+        NavBarDivider(colors)
+        Box(
+            modifier = Modifier
+                .weight(0.75f)
+                .fillMaxHeight(),
+            contentAlignment = Alignment.Center
+        ) {
+            AquariumFab(
+                open = menuOpen,
+                hasNewBadge = hasNewBadge,
+                colors = colors,
+                onClick = onMenu,
+                modifier = Modifier.size(40.dp)
+            )
+        }
+        SectionArrow(
+            pointsRight = true,
+            enabled = canGoRight,
+            colors = colors,
+            onClick = onNext
+        )
+    }
+}
+
+@Composable
+private fun NavBarSegment(
+    label: String,
+    selected: Boolean,
+    accent: Color,
+    colors: AquariumColors,
+    onClick: () -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Box(
+        modifier = modifier
+            .fillMaxHeight()
+            .background(if (selected) accent.copy(alpha = 0.16f) else Color.Transparent)
+            .clickable(onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Text(
+            text = label,
+            color = if (selected) accent else colors.shark.copy(alpha = 0.8f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp,
+            maxLines = 1
+        )
+    }
+}
+
+@Composable
+private fun NavBarDivider(colors: AquariumColors) {
+    Box(
+        modifier = Modifier
+            .width(1.dp)
+            .height(26.dp)
+            .background(colors.shark.copy(alpha = 0.25f))
+    )
+}
+
+@Composable
+private fun SectionArrow(
+    pointsRight: Boolean,
+    enabled: Boolean,
+    colors: AquariumColors,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .size(width = 44.dp, height = 50.dp)
+            .clickable(enabled = enabled, onClick = onClick),
+        contentAlignment = Alignment.Center
+    ) {
+        Canvas(modifier = Modifier.size(width = 14.dp, height = 18.dp)) {
+            val w = size.width
+            val h = size.height
+            val path = Path().apply {
+                if (pointsRight) {
+                    moveTo(0f, 0f)
+                    lineTo(w, h / 2f)
+                    lineTo(0f, h)
+                } else {
+                    moveTo(w, 0f)
+                    lineTo(0f, h / 2f)
+                    lineTo(w, h)
+                }
+                close()
+            }
+            drawPath(
+                path = path,
+                color = colors.shark.copy(alpha = if (enabled) 0.85f else 0.2f)
+            )
+        }
+    }
+}
+
+@Composable
 fun AquariumMenu(
     colors: AquariumColors,
     loreLabel: String,
@@ -129,7 +288,7 @@ fun AquariumMenu(
             onClick = onLore
         )
         MenuRow("MINIGAMES", enabled = true, colors = colors, onClick = onMinigames)
-        MenuRow("SHOP", enabled = true, colors = colors, onClick = onShop)
+        MenuRow("STORE", enabled = true, colors = colors, onClick = onShop)
         MenuRow("FULLSCREEN", enabled = true, colors = colors, onClick = onFullscreen)
         MenuRow("SETTINGS", enabled = true, colors = colors, onClick = onSettings)
     }
@@ -413,12 +572,14 @@ private fun GameInfo(
 fun ShopPanel(
     coins: Int,
     ownedItems: Set<String>,
+    foodCount: Int,
     colors: AquariumColors,
     onBuy: (ShopItem) -> PurchaseResult,
+    onBuyFood: () -> PurchaseResult,
     onClose: () -> Unit
 ) {
     var message by remember { mutableStateOf<String?>(null) }
-    TerminalPanel(title = "SHOP", colors = colors, onClose = onClose) {
+    TerminalPanel(title = "STORE", colors = colors, onClose = onClose) {
         Text(
             text = "COINS $coins",
             color = colors.shark.copy(alpha = 0.8f),
@@ -431,6 +592,27 @@ fun ShopPanel(
                 .heightIn(max = 480.dp)
                 .verticalScroll(rememberScrollState())
         ) {
+            Text(
+                text = "FOOD",
+                color = colors.shark.copy(alpha = 0.55f),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 11.sp,
+                modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+            )
+            ActionRow(
+                label = "PELLETS \u00d7$PELLET_BUNDLE_SIZE \u00b7 $PELLET_PRICE \u00b7 HELD $foodCount",
+                colors = colors,
+                onClick = {
+                    when (onBuyFood()) {
+                        PurchaseResult.BOUGHT ->
+                            message = "BOUGHT PELLETS \u00d7$PELLET_BUNDLE_SIZE"
+                        PurchaseResult.NOT_ENOUGH_COINS ->
+                            message = "NEED ${PELLET_PRICE - coins} MORE COINS"
+                        PurchaseResult.FULL -> message = "PELLET POUCH FULL"
+                        PurchaseResult.ALREADY_OWNED -> message = "ALREADY OWNED"
+                    }
+                }
+            )
             ShopSection(
                 title = "TANK DECOR",
                 kind = ShopItemKind.DECORATION,
@@ -499,6 +681,7 @@ private fun ShopSection(
                         PurchaseResult.ALREADY_OWNED -> onMessage("ALREADY OWNED")
                         PurchaseResult.NOT_ENOUGH_COINS ->
                             onMessage("NEED ${item.price - coins} MORE COINS")
+                        PurchaseResult.FULL -> onMessage("PELLET POUCH FULL")
                     }
                 }
             }

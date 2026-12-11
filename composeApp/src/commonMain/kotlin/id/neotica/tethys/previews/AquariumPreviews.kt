@@ -3,14 +3,17 @@ package id.neotica.tethys.previews
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.unit.dp
 import id.neotica.tethys.data.AquariumProgress
 import id.neotica.tethys.data.AquariumStore
 import id.neotica.tethys.feature.tethys.AquariumMenu
+import id.neotica.tethys.feature.tethys.AquariumNavBar
 import id.neotica.tethys.feature.tethys.LorePanel
 import id.neotica.tethys.feature.tethys.MiniGamesPanel
 import id.neotica.tethys.data.PurchaseResult
@@ -48,7 +51,8 @@ private fun previewProgress(
     serpent: Int = 6,
     duel: Int = 24,
     pearl: Int = 12,
-    owned: String = "shell,crown,theme_ice"
+    owned: String = "shell,crown,theme_ice",
+    food: Int = 12
 ): AquariumProgress = AquariumProgress(
     totalFishEaten = fish,
     themeIndex = theme,
@@ -64,7 +68,8 @@ private fun previewProgress(
     duelBest = duel,
     pearlBest = pearl,
     coins = coins,
-    ownedItems = owned
+    ownedItems = owned,
+    foodCount = food
 )
 
 @Composable
@@ -187,9 +192,37 @@ private fun ShopPanelPreview() {
         ShopPanel(
             coins = 13,
             ownedItems = setOf("shell", "crown", "theme_ice"),
+            foodCount = 12,
             colors = aquariumColors(0),
             onBuy = { PurchaseResult.NOT_ENOUGH_COINS },
+            onBuyFood = { PurchaseResult.BOUGHT },
             onClose = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun AquariumNavBarPreview() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        AquariumNavBar(
+            foodCount = 6,
+            feeding = true,
+            canGoLeft = true,
+            canGoRight = false,
+            menuOpen = false,
+            hasNewBadge = true,
+            colors = aquariumColors(0),
+            onPrev = {},
+            onNext = {},
+            onFood = {},
+            onStore = {},
+            onGames = {},
+            onMenu = {},
+            modifier = Modifier.padding(8.dp)
         )
     }
 }
