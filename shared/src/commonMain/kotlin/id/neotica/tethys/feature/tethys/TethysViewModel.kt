@@ -3,6 +3,14 @@ package id.neotica.tethys.feature.tethys
 import androidx.compose.ui.unit.IntSize
 import id.neotica.tethys.data.AquariumProgress
 import id.neotica.tethys.data.AquariumStore
+import id.neotica.tethys.data.FREE_THEME_COUNT
+import id.neotica.tethys.data.PurchaseResult
+import id.neotica.tethys.data.ShopItem
+import id.neotica.tethys.data.ShopItemKind
+import id.neotica.tethys.data.isThemeOwned
+import id.neotica.tethys.data.ownedItemsString
+import id.neotica.tethys.data.parseOwnedItems
+import id.neotica.tethys.data.shopItems
 import id.neotica.tethys.utils.nowMillis
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -67,7 +75,9 @@ class TethysViewModel(private val store: AquariumStore) {
             bubbleBest = progress.bubbleBest.coerceAtLeast(0),
             serpentBest = progress.serpentBest.coerceAtLeast(0),
             duelBest = progress.duelBest.coerceAtLeast(0),
-            coins = progress.coins.coerceAtLeast(0)
+            pearlBest = progress.pearlBest.coerceAtLeast(0),
+            coins = progress.coins.coerceAtLeast(0),
+            ownedItems = parseOwnedItems(progress.ownedItems)
         )
         lastNeedsCheckMillis = nowMillis()
     }
@@ -453,7 +463,9 @@ class TethysViewModel(private val store: AquariumStore) {
                     bubbleBest = s.bubbleBest,
                     serpentBest = s.serpentBest,
                     duelBest = s.duelBest,
-                    coins = s.coins
+                    pearlBest = s.pearlBest,
+                    coins = s.coins,
+                    ownedItems = ownedItemsString(s.ownedItems)
                 )
             )
         }
@@ -856,7 +868,9 @@ class TethysViewModel(private val store: AquariumStore) {
                 bubbleBest = s.bubbleBest,
                 serpentBest = s.serpentBest,
                 duelBest = s.duelBest,
-                coins = s.coins
+                pearlBest = s.pearlBest,
+                coins = s.coins,
+                ownedItems = ownedItemsString(s.ownedItems)
             )
         )
     }
@@ -876,16 +890,24 @@ class TethysViewModel(private val store: AquariumStore) {
             bubbleBest = s.bubbleBest,
             serpentBest = s.serpentBest,
             duelBest = s.duelBest,
-            coins = s.coins
+            pearlBest = s.pearlBest,
+            coins = s.coins,
+            ownedItems = ownedItemsString(s.ownedItems)
         )
     }
 
     fun restoreProgress(progress: AquariumProgress) {
         val s = _uiState.value
         val hatched = progress.bornAtMillis > 0L
+        val owned = parseOwnedItems(progress.ownedItems)
+        val restoredTheme = if (isThemeOwned(progress.themeIndex, owned)) {
+            progress.themeIndex
+        } else {
+            0
+        }
         val updated = s.copy(
             totalFishEaten = progress.totalFishEaten,
-            themeIndex = progress.themeIndex,
+            themeIndex = restoredTheme,
             hunger = progress.hunger,
             joy = progress.joy,
             energy = progress.energy,
@@ -903,7 +925,9 @@ class TethysViewModel(private val store: AquariumStore) {
             bubbleBest = progress.bubbleBest.coerceAtLeast(0),
             serpentBest = progress.serpentBest.coerceAtLeast(0),
             duelBest = progress.duelBest.coerceAtLeast(0),
-            coins = progress.coins.coerceAtLeast(0)
+            pearlBest = progress.pearlBest.coerceAtLeast(0),
+            coins = progress.coins.coerceAtLeast(0),
+            ownedItems = owned
         )
         _uiState.value = updated
         if (hatched) {
@@ -1028,8 +1052,41 @@ class TethysViewModel(private val store: AquariumStore) {
 
     fun cycleTheme() {
         val s = _uiState.value
-        val next = (s.themeIndex + 1) % TethysConfig.THEME_COUNT
+        val premiumThemes = shopItems
+            .filter { it.kind == ShopItemKind.THEME && it.id in s.ownedItems }
+            .mapNotNull { it.themeIndex }
+        val candidates = ((0 until FREE_THEME_COUNT) + premiumThemes)
+            .distinct()
+            .sorted()
+        val currentIndex = candidates.indexOf(s.themeIndex)
+        val next = candidates[
+            if (currentIndex == -1) 0 else (currentIndex + 1) % candidates.size
+        ]
         val updated = s.copy(themeIndex = next, hasInteracted = true)
+        _uiState.value = updated
+        persist(updated)
+    }
+
+    fun buyItem(item: ShopItem): PurchaseResult {
+        val s = _uiState.value
+        if (item.id in s.ownedItems) return PurchaseResult.ALREADY_OWNED
+        if (s.coins < item.price) return PurchaseResult.NOT_ENOUGH_COINS
+        val updated = s.copy(
+            coins = s.coins - item.price,
+            ownedItems = s.ownedItems + item.id
+        )
+        _uiState.value = updated
+        persist(updated)
+        return PurchaseResult.BOUGHT
+    }
+
+    fun submitPearlScore(pearls: Int) {
+        val s = _uiState.value
+        val clean = pearls.coerceAtLeast(0)
+        val updated = s.copy(
+            pearlBest = maxOf(s.pearlBest, clean),
+            coins = s.coins + clean / 2
+        )
         _uiState.value = updated
         persist(updated)
     }

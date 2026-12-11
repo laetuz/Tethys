@@ -37,6 +37,10 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.neotica.tethys.data.AquariumProgress
+import id.neotica.tethys.data.PurchaseResult
+import id.neotica.tethys.data.ShopItem
+import id.neotica.tethys.data.ShopItemKind
+import id.neotica.tethys.data.shopItems
 import id.neotica.tethys.data.decodeAquariumProgress
 import id.neotica.tethys.data.encodeAquariumProgress
 import id.neotica.tethys.games.DUEL_ENTRY_COST
@@ -49,6 +53,7 @@ enum class AquariumPanel {
     STATS,
     LORE,
     MINIGAMES,
+    SHOP,
     SETTINGS
 }
 
@@ -105,6 +110,7 @@ fun AquariumMenu(
     onStats: () -> Unit,
     onLore: () -> Unit,
     onMinigames: () -> Unit,
+    onShop: () -> Unit,
     onFullscreen: () -> Unit,
     onSettings: () -> Unit,
     modifier: Modifier = Modifier
@@ -123,6 +129,7 @@ fun AquariumMenu(
             onClick = onLore
         )
         MenuRow("MINIGAMES", enabled = true, colors = colors, onClick = onMinigames)
+        MenuRow("SHOP", enabled = true, colors = colors, onClick = onShop)
         MenuRow("FULLSCREEN", enabled = true, colors = colors, onClick = onFullscreen)
         MenuRow("SETTINGS", enabled = true, colors = colors, onClick = onSettings)
     }
@@ -315,12 +322,14 @@ fun MiniGamesPanel(
     bubbleBest: Int,
     serpentBest: Int,
     duelBest: Int,
+    pearlBest: Int,
     coins: Int,
     colors: AquariumColors,
     onPlayReefRun: () -> Unit,
     onPlayBubblePopper: () -> Unit,
     onPlayTidalSerpent: () -> Unit,
     onPlayDeepDuel: () -> Unit,
+    onPlayPearlDive: () -> Unit,
     onClose: () -> Unit
 ) {
     TerminalPanel(title = "MINIGAMES", colors = colors, onClose = onClose) {
@@ -329,85 +338,181 @@ fun MiniGamesPanel(
             color = colors.shark.copy(alpha = 0.75f),
             fontFamily = FontFamily.Monospace,
             fontSize = 12.sp,
-            modifier = Modifier.padding(bottom = 10.dp)
+            modifier = Modifier.padding(bottom = 8.dp)
         )
-        ActionRow(
-            label = "REEF RUN",
-            colors = colors,
-            onClick = onPlayReefRun
-        )
+        Column(
+            modifier = Modifier
+                .heightIn(max = 480.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            GameInfo(
+                title = "REEF RUN",
+                description = "Tap to swim through coral gaps.",
+                bestText = "BEST $reefBest",
+                colors = colors,
+                onClick = onPlayReefRun
+            )
+            GameInfo(
+                title = "BUBBLE POPPER",
+                description = "Pop bubbles; avoid the angler lure.",
+                bestText = "BEST $bubbleBest",
+                colors = colors,
+                onClick = onPlayBubblePopper
+            )
+            GameInfo(
+                title = "TIDAL SERPENT",
+                description = "Swipe to eat and grow without biting yourself.",
+                bestText = "BEST $serpentBest",
+                colors = colors,
+                onClick = onPlayTidalSerpent
+            )
+            GameInfo(
+                title = "DEEP DUEL",
+                description = "Survive the waves, then bite the Angler Queen.",
+                bestText = "BEST ${duelBest}s",
+                colors = colors,
+                onClick = onPlayDeepDuel
+            )
+            GameInfo(
+                title = "PEARL DIVE",
+                description = "Tap when the marker is in the pearl zone.",
+                bestText = "BEST $pearlBest",
+                colors = colors,
+                onClick = onPlayPearlDive
+            )
+        }
+    }
+}
+
+@Composable
+private fun GameInfo(
+    title: String,
+    description: String,
+    bestText: String,
+    colors: AquariumColors,
+    onClick: () -> Unit
+) {
+    ActionRow(label = title, colors = colors, onClick = onClick)
+    Text(
+        text = description,
+        color = colors.shark.copy(alpha = 0.5f),
+        fontFamily = FontFamily.Monospace,
+        fontSize = 10.sp,
+        modifier = Modifier.padding(bottom = 2.dp)
+    )
+    Text(
+        text = bestText,
+        color = colors.shark.copy(alpha = 0.7f),
+        fontFamily = FontFamily.Monospace,
+        fontSize = 11.sp,
+        modifier = Modifier.padding(bottom = 10.dp)
+    )
+}
+
+@Composable
+fun ShopPanel(
+    coins: Int,
+    ownedItems: Set<String>,
+    colors: AquariumColors,
+    onBuy: (ShopItem) -> PurchaseResult,
+    onClose: () -> Unit
+) {
+    var message by remember { mutableStateOf<String?>(null) }
+    TerminalPanel(title = "SHOP", colors = colors, onClose = onClose) {
         Text(
-            text = "Guided by taps, the shark swims through coral gaps.",
-            color = colors.shark.copy(alpha = 0.5f),
+            text = "COINS $coins",
+            color = colors.shark.copy(alpha = 0.8f),
             fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp,
-            modifier = Modifier.padding(bottom = 4.dp)
+            fontSize = 12.sp,
+            modifier = Modifier.padding(bottom = 8.dp)
         )
+        Column(
+            modifier = Modifier
+                .heightIn(max = 480.dp)
+                .verticalScroll(rememberScrollState())
+        ) {
+            ShopSection(
+                title = "TANK DECOR",
+                kind = ShopItemKind.DECORATION,
+                coins = coins,
+                ownedItems = ownedItems,
+                colors = colors,
+                onBuy = onBuy,
+                onMessage = { message = it }
+            )
+            ShopSection(
+                title = "ACCESSORY",
+                kind = ShopItemKind.ACCESSORY,
+                coins = coins,
+                ownedItems = ownedItems,
+                colors = colors,
+                onBuy = onBuy,
+                onMessage = { message = it }
+            )
+            ShopSection(
+                title = "THEMES",
+                kind = ShopItemKind.THEME,
+                coins = coins,
+                ownedItems = ownedItems,
+                colors = colors,
+                onBuy = onBuy,
+                onMessage = { message = it }
+            )
+        }
         Text(
-            text = "BEST $reefBest",
-            color = colors.shark.copy(alpha = 0.7f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(bottom = 10.dp)
-        )
-        ActionRow(
-            label = "BUBBLE POPPER",
-            colors = colors,
-            onClick = onPlayBubblePopper
-        )
-        Text(
-            text = "Pop rising bubbles in 45 seconds; avoid the angler lure.",
-            color = colors.shark.copy(alpha = 0.5f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp,
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
-        Text(
-            text = "BEST $bubbleBest",
-            color = colors.shark.copy(alpha = 0.7f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(bottom = 10.dp)
-        )
-        ActionRow(
-            label = "TIDAL SERPENT",
-            colors = colors,
-            onClick = onPlayTidalSerpent
-        )
-        Text(
-            text = "Guide the serpent, eat, and grow without biting yourself.",
-            color = colors.shark.copy(alpha = 0.5f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp,
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
-        Text(
-            text = "BEST $serpentBest",
-            color = colors.shark.copy(alpha = 0.7f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 11.sp,
-            modifier = Modifier.padding(bottom = 10.dp)
-        )
-        ActionRow(
-            label = "DEEP DUEL",
-            colors = colors,
-            onClick = onPlayDeepDuel
-        )
-        Text(
-            text = "Face the Angler Queen. Entry $DUEL_ENTRY_COST coins, " +
-                "win $DUEL_WIN_REWARD.",
-            color = colors.shark.copy(alpha = 0.5f),
-            fontFamily = FontFamily.Monospace,
-            fontSize = 10.sp,
-            modifier = Modifier.padding(bottom = 4.dp)
-        )
-        Text(
-            text = if (duelBest > 0) "BEST ${duelBest}s" else "BEST —",
+            text = message ?: " ",
             color = colors.shark.copy(alpha = 0.7f),
             fontFamily = FontFamily.Monospace,
             fontSize = 11.sp
         )
     }
+}
+
+@Composable
+private fun ShopSection(
+    title: String,
+    kind: ShopItemKind,
+    coins: Int,
+    ownedItems: Set<String>,
+    colors: AquariumColors,
+    onBuy: (ShopItem) -> PurchaseResult,
+    onMessage: (String) -> Unit
+) {
+    Text(
+        text = title,
+        color = colors.shark.copy(alpha = 0.55f),
+        fontFamily = FontFamily.Monospace,
+        fontSize = 11.sp,
+        modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
+    )
+    shopItems.filter { it.kind == kind }.forEach { item ->
+        val owned = item.id in ownedItems
+        ActionRow(
+            label = if (owned) "${item.title} · OWNED" else "${item.title} · ${item.price}",
+            colors = colors,
+            onClick = {
+                if (owned) {
+                    onMessage("ALREADY OWNED")
+                } else {
+                    when (onBuy(item)) {
+                        PurchaseResult.BOUGHT -> onMessage("BOUGHT ${item.title}")
+                        PurchaseResult.ALREADY_OWNED -> onMessage("ALREADY OWNED")
+                        PurchaseResult.NOT_ENOUGH_COINS ->
+                            onMessage("NEED ${item.price - coins} MORE COINS")
+                    }
+                }
+            }
+        )
+    }
+}
+
+fun decorationColor(id: String, colors: AquariumColors): Color = when (id) {
+    "shell" -> colors.food
+    "rock" -> colors.plant.copy(alpha = 0.6f)
+    "coral" -> colors.plant
+    "urchin" -> colors.bubble
+    "starfish" -> colors.food
+    else -> colors.shark
 }
 
 @Composable

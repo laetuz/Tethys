@@ -52,7 +52,9 @@ data class TethysUiState(
     val bubbleBest: Int = 0,
     val serpentBest: Int = 0,
     val duelBest: Int = 0,
+    val pearlBest: Int = 0,
     val coins: Int = 0,
+    val ownedItems: Set<String> = emptySet(),
     val angerTimer: Int = 0
 ) {
     val isBiting: Boolean get() = bitingTimer > 0f

@@ -22,7 +22,7 @@ data class AquariumColors(
     }
 }
 
-val aquariumThemeNames = listOf("GREEN", "CYAN", "AMBER")
+val aquariumThemeNames = listOf("GREEN", "CYAN", "AMBER", "ICE", "MAGMA", "ABYSS")
 
 fun aquariumThemeName(index: Int): String =
     aquariumThemeNames[index % aquariumThemeNames.size]
@@ -60,6 +60,39 @@ val aquariumThemes = listOf(
         bubble = Color(0xFF8D6E63),
         plant = Color(0xFFFFA000),
         ground = Color(0xFF543800)
+    ),
+    AquariumColors(
+        shark = Color(0xFFB3E5FC),
+        minnow = Color(0xFFB3E5FC),
+        tuna = Color(0xFF4FC3F7),
+        puffer = Color(0xFFE1F5FE),
+        angler = Color(0xFF0288D1),
+        food = Color(0xFFE1F5FE),
+        bubble = Color(0xFF4FC3F7),
+        plant = Color(0xFF81D4FA),
+        ground = Color(0xFF0A2F3A)
+    ),
+    AquariumColors(
+        shark = Color(0xFFFF7043),
+        minnow = Color(0xFFFF8A65),
+        tuna = Color(0xFFD84315),
+        puffer = Color(0xFFFFD180),
+        angler = Color(0xFFBF360C),
+        food = Color(0xFFFFD180),
+        bubble = Color(0xFFFF5722),
+        plant = Color(0xFFFF7043),
+        ground = Color(0xFF3E1200)
+    ),
+    AquariumColors(
+        shark = Color(0xFFB388FF),
+        minnow = Color(0xFFB388FF),
+        tuna = Color(0xFF7C4DFF),
+        puffer = Color(0xFFE1BEE7),
+        angler = Color(0xFF536DFE),
+        food = Color(0xFFEDE7F6),
+        bubble = Color(0xFF7C4DFF),
+        plant = Color(0xFF9575CD),
+        ground = Color(0xFF1A1030)
     )
 )
 

@@ -13,7 +13,9 @@ data class AquariumProgress(
     val bubbleBest: Int = 0,
     val serpentBest: Int = 0,
     val duelBest: Int = 0,
-    val coins: Int = 0
+    val pearlBest: Int = 0,
+    val coins: Int = 0,
+    val ownedItems: String = ""
 )
 
 interface AquariumStore {

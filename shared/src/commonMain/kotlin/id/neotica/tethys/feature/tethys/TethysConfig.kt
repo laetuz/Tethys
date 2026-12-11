@@ -80,5 +80,5 @@ object TethysConfig {
     const val MAX_PLANTS = 10
     const val PLANT_INITIAL = 6
 
-    const val THEME_COUNT = 3
+    const val THEME_COUNT = 6
 }

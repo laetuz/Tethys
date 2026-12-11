@@ -26,7 +26,9 @@ class DesktopAquariumStore(
                 bubbleBest = properties.getProperty(KEY_BUBBLE_BEST)?.toIntOrNull() ?: 0,
                 serpentBest = properties.getProperty(KEY_SERPENT_BEST)?.toIntOrNull() ?: 0,
                 duelBest = properties.getProperty(KEY_DUEL_BEST)?.toIntOrNull() ?: 0,
-                coins = properties.getProperty(KEY_COINS)?.toIntOrNull() ?: 0
+                pearlBest = properties.getProperty(KEY_PEARL_BEST)?.toIntOrNull() ?: 0,
+                coins = properties.getProperty(KEY_COINS)?.toIntOrNull() ?: 0,
+                ownedItems = properties.getProperty(KEY_OWNED_ITEMS) ?: ""
             )
         }.getOrDefault(AquariumProgress())
     }
@@ -47,7 +49,9 @@ class DesktopAquariumStore(
                 setProperty(KEY_BUBBLE_BEST, progress.bubbleBest.toString())
                 setProperty(KEY_SERPENT_BEST, progress.serpentBest.toString())
                 setProperty(KEY_DUEL_BEST, progress.duelBest.toString())
+                setProperty(KEY_PEARL_BEST, progress.pearlBest.toString())
                 setProperty(KEY_COINS, progress.coins.toString())
+                setProperty(KEY_OWNED_ITEMS, progress.ownedItems)
             }
             file.outputStream().use { properties.store(it, "Tethys aquarium progress") }
         }
@@ -66,6 +70,8 @@ class DesktopAquariumStore(
         const val KEY_BUBBLE_BEST = "bubble_best"
         const val KEY_SERPENT_BEST = "serpent_best"
         const val KEY_DUEL_BEST = "duel_best"
+        const val KEY_PEARL_BEST = "pearl_best"
         const val KEY_COINS = "coins"
+        const val KEY_OWNED_ITEMS = "owned_items"
     }
 }

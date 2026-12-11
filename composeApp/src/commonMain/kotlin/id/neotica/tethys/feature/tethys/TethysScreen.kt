@@ -49,11 +49,14 @@ import id.neotica.tethys.games.DUEL_ENTRY_COST
 import id.neotica.tethys.games.DUEL_WIN_REWARD
 import id.neotica.tethys.games.DeepDuelGame
 import id.neotica.tethys.games.MiniGame
+import id.neotica.tethys.games.PearlDiveGame
 import id.neotica.tethys.games.ReefRunGame
 import id.neotica.tethys.games.TidalSerpentGame
 import id.neotica.tethys.ui.LocalFullscreenController
 import id.neotica.tethys.ui.screen.characters.Bubble
 import id.neotica.tethys.ui.screen.characters.DirtSurface
+import id.neotica.tethys.ui.screen.characters.TankDecoration
+import id.neotica.tethys.ui.screen.characters.tankDecorations
 import id.neotica.tethys.ui.screen.characters.Egg
 import id.neotica.tethys.ui.screen.characters.Fish
 import id.neotica.tethys.ui.screen.characters.Food
@@ -180,6 +183,28 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             color = colors.ground
         )
 
+        val decorationStyle = TextStyle(
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            lineHeight = 12.sp
+        )
+        tankDecorations
+            .filter { it.id in state.ownedItems }
+            .forEach { decoration ->
+                val measured = remember(decoration.art) {
+                    textMeasurer.measure(
+                        AnnotatedString(decoration.art),
+                        decorationStyle
+                    )
+                }
+                TankDecoration(
+                    art = decoration.art,
+                    x = widthPx * decoration.xFraction - measured.size.width / 2f,
+                    y = waterBottomY - measured.size.height,
+                    color = decorationColor(decoration.id, colors)
+                )
+            }
+
         state.plants.forEach { plant ->
             Seaweed(
                 x = plant.x,
@@ -249,6 +274,24 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 onSizeChanged = { viewModel.updateTextSize(it) },
                 fontSize = SHARK_FONT_SIZE.sp
             )
+            if ("crown" in state.ownedItems) {
+                Text(
+                    text = "♛",
+                    color = colors.food,
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 14.sp,
+                    modifier = Modifier.offset(
+                        x = with(density) {
+                            (state.sharkX + state.textSize.width * 0.42f).toDp()
+                        },
+                        y = with(density) {
+                            (state.sharkY - 24f)
+                                .coerceAtLeast(topInsetPx + 4f)
+                                .toDp()
+                        }
+                    )
+                )
+            }
         }
 
         state.thought?.let { thought ->
@@ -385,6 +428,10 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                             menuOpen = false
                             activePanel = AquariumPanel.MINIGAMES
                         },
+                        onShop = {
+                            menuOpen = false
+                            activePanel = AquariumPanel.SHOP
+                        },
                         onFullscreen = {
                             menuOpen = false
                             isFullscreen = true
@@ -426,6 +473,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     bubbleBest = state.bubbleBest,
                     serpentBest = state.serpentBest,
                     duelBest = state.duelBest,
+                    pearlBest = state.pearlBest,
                     coins = state.coins,
                     colors = colors,
                     onPlayReefRun = {
@@ -444,6 +492,17 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                         activePanel = null
                         activeGame = MiniGame.DEEP_DUEL
                     },
+                    onPlayPearlDive = {
+                        activePanel = null
+                        activeGame = MiniGame.PEARL_DIVE
+                    },
+                    onClose = { activePanel = null }
+                )
+                AquariumPanel.SHOP -> ShopPanel(
+                    coins = state.coins,
+                    ownedItems = state.ownedItems,
+                    colors = colors,
+                    onBuy = { viewModel.buyItem(it) },
                     onClose = { activePanel = null }
                 )
                 AquariumPanel.SETTINGS -> SettingsPanel(
@@ -484,6 +543,12 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 onPayEntry = { viewModel.tryStartDuel(DUEL_ENTRY_COST) },
                 onEatUnderling = { viewModel.awardCoins(1) },
                 onWin = { viewModel.submitDuelWin(it, DUEL_WIN_REWARD) },
+                onExit = { activeGame = null }
+            )
+            MiniGame.PEARL_DIVE -> PearlDiveGame(
+                colors = colors,
+                bestScore = state.pearlBest,
+                onScore = { viewModel.submitPearlScore(it) },
                 onExit = { activeGame = null }
             )
             null -> Unit

@@ -13,7 +13,9 @@ import id.neotica.tethys.data.AquariumStore
 import id.neotica.tethys.feature.tethys.AquariumMenu
 import id.neotica.tethys.feature.tethys.LorePanel
 import id.neotica.tethys.feature.tethys.MiniGamesPanel
+import id.neotica.tethys.data.PurchaseResult
 import id.neotica.tethys.feature.tethys.SettingsPanel
+import id.neotica.tethys.feature.tethys.ShopPanel
 import id.neotica.tethys.feature.tethys.StatsPanel
 import id.neotica.tethys.feature.tethys.TethysScreen
 import id.neotica.tethys.feature.tethys.TethysViewModel
@@ -44,7 +46,9 @@ private fun previewProgress(
     reef: Int = 7,
     bubble: Int = 5,
     serpent: Int = 6,
-    duel: Int = 24
+    duel: Int = 24,
+    pearl: Int = 12,
+    owned: String = "shell,crown,theme_ice"
 ): AquariumProgress = AquariumProgress(
     totalFishEaten = fish,
     themeIndex = theme,
@@ -58,7 +62,9 @@ private fun previewProgress(
     bubbleBest = bubble,
     serpentBest = serpent,
     duelBest = duel,
-    coins = coins
+    pearlBest = pearl,
+    coins = coins,
+    ownedItems = owned
 )
 
 @Composable
@@ -106,6 +112,7 @@ private fun AquariumMenuPreview() {
             onStats = {},
             onLore = {},
             onMinigames = {},
+            onShop = {},
             onFullscreen = {},
             onSettings = {}
         )
@@ -157,12 +164,31 @@ private fun MinigamesPanelPreview() {
             bubbleBest = 5,
             serpentBest = 6,
             duelBest = 24,
+            pearlBest = 12,
             coins = 13,
             colors = aquariumColors(0),
             onPlayReefRun = {},
             onPlayBubblePopper = {},
             onPlayTidalSerpent = {},
             onPlayDeepDuel = {},
+            onPlayPearlDive = {},
+            onClose = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun ShopPanelPreview() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.Center
+    ) {
+        ShopPanel(
+            coins = 13,
+            ownedItems = setOf("shell", "crown", "theme_ice"),
+            colors = aquariumColors(0),
+            onBuy = { PurchaseResult.NOT_ENOUGH_COINS },
             onClose = {}
         )
     }

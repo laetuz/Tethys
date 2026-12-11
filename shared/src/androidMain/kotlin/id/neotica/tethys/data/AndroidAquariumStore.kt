@@ -18,7 +18,9 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         bubbleBest = prefs.getInt(KEY_BUBBLE_BEST, 0),
         serpentBest = prefs.getInt(KEY_SERPENT_BEST, 0),
         duelBest = prefs.getInt(KEY_DUEL_BEST, 0),
-        coins = prefs.getInt(KEY_COINS, 0)
+        pearlBest = prefs.getInt(KEY_PEARL_BEST, 0),
+        coins = prefs.getInt(KEY_COINS, 0),
+        ownedItems = prefs.getString(KEY_OWNED_ITEMS, "") ?: ""
     )
 
     override fun save(progress: AquariumProgress) {
@@ -35,7 +37,9 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
             .putInt(KEY_BUBBLE_BEST, progress.bubbleBest)
             .putInt(KEY_SERPENT_BEST, progress.serpentBest)
             .putInt(KEY_DUEL_BEST, progress.duelBest)
+            .putInt(KEY_PEARL_BEST, progress.pearlBest)
             .putInt(KEY_COINS, progress.coins)
+            .putString(KEY_OWNED_ITEMS, progress.ownedItems)
             .apply()
     }
 
@@ -52,6 +56,8 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         const val KEY_BUBBLE_BEST = "bubble_best"
         const val KEY_SERPENT_BEST = "serpent_best"
         const val KEY_DUEL_BEST = "duel_best"
+        const val KEY_PEARL_BEST = "pearl_best"
         const val KEY_COINS = "coins"
+        const val KEY_OWNED_ITEMS = "owned_items"
     }
 }

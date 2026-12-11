@@ -3,7 +3,7 @@ package id.neotica.tethys.data
 import id.neotica.tethys.utils.nowMillis
 
 private const val PREFIX = "tethys1"
-private const val THEME_COUNT = 3
+private const val THEME_COUNT = 6
 
 fun encodeAquariumProgress(progress: AquariumProgress): String = buildString {
     append(PREFIX)
@@ -18,7 +18,9 @@ fun encodeAquariumProgress(progress: AquariumProgress): String = buildString {
     append(";bb=").append(progress.bubbleBest)
     append(";sb=").append(progress.serpentBest)
     append(";db=").append(progress.duelBest)
+    append(";pb=").append(progress.pearlBest)
     append(";c=").append(progress.coins)
+    append(";ow=").append(progress.ownedItems)
 }
 
 fun decodeAquariumProgress(code: String): AquariumProgress? {
@@ -43,12 +45,17 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
     val bubbleBest = (fields["bb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val serpentBest = (fields["sb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val duelBest = (fields["db"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
+    val pearlBest = (fields["pb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val coins = (fields["c"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
+    val ownedItems = fields["ow"] ?: ""
+    val owned = parseOwnedItems(ownedItems)
+    val normalizedTheme = ((theme % THEME_COUNT) + THEME_COUNT) % THEME_COUNT
+    val safeTheme = if (isThemeOwned(normalizedTheme, owned)) normalizedTheme else 0
     if (fish < 0) return null
 
     return AquariumProgress(
         totalFishEaten = fish,
-        themeIndex = ((theme % THEME_COUNT) + THEME_COUNT) % THEME_COUNT,
+        themeIndex = safeTheme,
         hunger = hunger.coerceIn(0f, 100f),
         joy = joy.coerceIn(0f, 100f),
         energy = energy.coerceIn(0f, 100f),
@@ -59,6 +66,8 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
         bubbleBest = bubbleBest,
         serpentBest = serpentBest,
         duelBest = duelBest,
-        coins = coins
+        pearlBest = pearlBest,
+        coins = coins,
+        ownedItems = ownedItems
     )
 }

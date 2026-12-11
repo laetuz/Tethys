@@ -8,6 +8,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import id.neotica.tethys.games.BubblePopperGame
 import id.neotica.tethys.games.DeepDuelGame
+import id.neotica.tethys.games.PearlDiveGame
 import id.neotica.tethys.games.ReefRunGame
 import id.neotica.tethys.games.TidalSerpentGame
 import id.neotica.tethys.ui.theme.aquariumColors
@@ -46,6 +47,19 @@ private fun TidalSerpentPreview() {
         TidalSerpentGame(
             colors = aquariumColors(0),
             bestScore = 6,
+            onScore = {},
+            onExit = {}
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun PearlDivePreview() {
+    Box(Modifier.fillMaxSize().background(Color.Black)) {
+        PearlDiveGame(
+            colors = aquariumColors(0),
+            bestScore = 12,
             onScore = {},
             onExit = {}
         )

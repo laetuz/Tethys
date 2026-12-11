@@ -4,5 +4,6 @@ enum class MiniGame {
     REEF_RUN,
     BUBBLE_POPPER,
     TIDAL_SERPENT,
-    DEEP_DUEL
+    DEEP_DUEL,
+    PEARL_DIVE
 }
