@@ -1,7 +1,5 @@
 package id.neotica.tethys.feature.tethys
 
-import androidx.compose.animation.core.animateFloatAsState
-import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
 import androidx.compose.foundation.gestures.awaitFirstDown
@@ -36,7 +34,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
@@ -47,6 +44,7 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.neotica.tethys.games.BubblePopperGame
@@ -192,11 +190,6 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         } else {
             0f
         }
-        val cameraOffsetPx by animateFloatAsState(
-            targetValue = inputSectionOffsetPx,
-            animationSpec = tween(durationMillis = 280),
-            label = "reefCamera"
-        )
 
         viewModel.setBounds(
             widthPx = widthPx,
@@ -283,7 +276,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 modifier = Modifier
                     .requiredWidth(with(density) { worldWidthPx.toDp() })
                     .fillMaxHeight()
-                    .graphicsLayer { translationX = -cameraOffsetPx }
+                    .offset { IntOffset(-inputSectionOffsetPx.roundToInt(), 0) }
             ) {
                 val decorationStyle = TextStyle(
                     fontFamily = FontFamily.Monospace,
