@@ -123,7 +123,7 @@ private fun PropsPreview() {
     val colors = aquariumColors(0)
     Box(Modifier.size(400.dp, 220.dp).background(Color.Black)) {
         Bubble(x = 20f, y = 20f, color = colors.bubble)
-        Food(x = 60f, y = 20f, color = colors.food, fontSize = 14.sp)
+        Food(x = 60f, y = 20f, text = "•", color = colors.food, fontSize = 14.sp)
         ThoughtBubble(x = 100f, y = 20f, text = "z z z", color = colors.shark)
         Seaweed(
             x = 30f,

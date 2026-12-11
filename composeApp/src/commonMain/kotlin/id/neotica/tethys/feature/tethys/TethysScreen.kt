@@ -3,10 +3,8 @@ package id.neotica.tethys.feature.tethys
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
 import androidx.compose.foundation.gestures.detectTapGestures
-import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -29,6 +27,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -57,6 +56,7 @@ import id.neotica.tethys.games.DeepDuelGame
 import id.neotica.tethys.games.MiniGame
 import id.neotica.tethys.games.PearlDiveGame
 import id.neotica.tethys.games.ReefRunGame
+import id.neotica.tethys.data.FoodKind
 import id.neotica.tethys.games.TidalSerpentGame
 import id.neotica.tethys.ui.LocalFullscreenController
 import id.neotica.tethys.ui.screen.characters.Bubble
@@ -73,9 +73,11 @@ import id.neotica.tethys.ui.screen.characters.ThoughtBubble
 import id.neotica.tethys.ui.screen.characters.eggArt
 import id.neotica.tethys.ui.screen.characters.eggMeasureArts
 import id.neotica.tethys.ui.screen.characters.fishArt
+import id.neotica.tethys.ui.theme.AquariumColors
 import id.neotica.tethys.ui.theme.aquariumColors
 import id.neotica.tethys.ui.theme.aquariumThemeName
 import id.neotica.tethys.utils.nowMillis
+import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.isActive
 import org.koin.compose.koinInject
@@ -97,6 +99,9 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
     var activeGame by remember { mutableStateOf<MiniGame?>(null) }
     var reefSection by remember { mutableIntStateOf(TethysConfig.REEF_SECTIONS / 2) }
     var feeding by remember { mutableStateOf(false) }
+    var foodRowOpen by remember { mutableStateOf(false) }
+    var selectedFood by remember { mutableStateOf(FoodKind.default) }
+    var cameraOffsetState by remember { mutableFloatStateOf(0f) }
     val unlockedLore = unlockedLoreCount(state.totalFishEaten)
     val hasUnseenLore = state.eggPhase == EggPhase.HATCHED && unlockedLore > state.loreSeen
 
@@ -109,10 +114,6 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             haptic.performHapticFeedback(HapticFeedbackType.LongPress)
         }
         lastScore = state.totalFishEaten
-    }
-
-    LaunchedEffect(state.foodCount) {
-        if (state.foodCount <= 0) feeding = false
     }
 
     LaunchedEffect(density) {
@@ -166,6 +167,54 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
+            .pointerInput(Unit) {
+                detectTapGestures(
+                    onTap = { offset ->
+                        if (activeGame != null || activePanel != null) {
+                            return@detectTapGestures
+                        }
+                        if (isFullscreen) {
+                            isFullscreen = false
+                            fullscreenController.setFullscreen(false)
+                        } else {
+                            if (menuOpen) menuOpen = false
+                            val worldX = offset.x + cameraOffsetState
+                            if (feeding && state.eggPhase == EggPhase.HATCHED) {
+                                val fed = viewModel.feedAt(worldX, offset.y, selectedFood)
+                                if (fed) {
+                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                } else {
+                                    viewModel.tapGlass(worldX, offset.y)
+                                }
+                            } else {
+                                viewModel.tap(worldX, offset.y)
+                            }
+                        }
+                    }
+                )
+            }
+            .pointerInput(Unit) {
+                detectDragGestures(
+                    onDragStart = { offset ->
+                        if (!isFullscreen && activeGame == null && activePanel == null &&
+                            state.eggPhase == EggPhase.HATCHED
+                        ) {
+                            viewModel.beginDragIfOnShark(
+                                offset.x + cameraOffsetState,
+                                offset.y
+                            )
+                        }
+                    },
+                    onDragEnd = { viewModel.endDragShark() },
+                    onDragCancel = { viewModel.endDragShark() }
+                ) { change, _ ->
+                    change.consume()
+                    viewModel.dragShark(
+                        change.position.x + cameraOffsetState,
+                        change.position.y
+                    )
+                }
+            }
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
@@ -183,6 +232,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             animationSpec = tween(durationMillis = 280),
             label = "reefCamera"
         )
+        LaunchedEffect(cameraOffsetPx) { cameraOffsetState = cameraOffsetPx }
 
         viewModel.setBounds(
             widthPx = widthPx,
@@ -256,7 +306,13 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 }
 
                 state.food.forEach { food ->
-                    Food(x = food.x, y = food.y, color = colors.food, fontSize = 18.sp)
+                    Food(
+                        x = food.x,
+                        y = food.y,
+                        text = food.kind.glyph,
+                        color = foodColor(food.kind, colors),
+                        fontSize = 18.sp
+                    )
                 }
 
                 state.fish.forEach { fish ->
@@ -368,6 +424,19 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     .statusBarsPadding()
                     .padding(start = 16.dp, top = 8.dp)
             )
+            val hungerPercent = (100f - state.hunger).coerceIn(0f, 100f)
+            val hungerCells = (hungerPercent / 10f).roundToInt().coerceIn(0, 10)
+            val hungerBar = "#".repeat(hungerCells) + "-".repeat(10 - hungerCells)
+            Text(
+                text = "HUNGER [$hungerBar] ${hungerPercent.toInt()}",
+                color = colors.food.copy(alpha = 0.9f),
+                fontFamily = FontFamily.Monospace,
+                fontSize = 10.sp,
+                modifier = Modifier
+                    .align(Alignment.TopStart)
+                    .statusBarsPadding()
+                    .padding(start = 16.dp, top = 28.dp)
+            )
             Text(
                 text = moodPhrase(state.mood),
                 color = colors.shark.copy(alpha = 0.5f),
@@ -376,11 +445,13 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 modifier = Modifier
                     .align(Alignment.TopStart)
                     .statusBarsPadding()
-                    .padding(start = 16.dp, top = 28.dp)
+                    .padding(start = 16.dp, top = 46.dp)
             )
         }
 
-        if (!state.hasInteracted && !isFullscreen && activeGame == null && state.eggPhase == EggPhase.HATCHED) {
+        if (!state.hasInteracted && !isFullscreen && activeGame == null &&
+            !foodRowOpen && state.eggPhase == EggPhase.HATCHED
+        ) {
             val hintBottomPadding = with(density) {
                 (dirtHeightPx + bottomInsetPx).toDp()
             } + 70.dp
@@ -397,69 +468,13 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             )
         }
 
-        Box(
-            modifier = Modifier
-                .fillMaxSize()
-                .pointerInput(Unit) {
-                    detectTapGestures(
-                        onTap = { offset ->
-                            if (activeGame != null) return@detectTapGestures
-                            if (isFullscreen) {
-                                isFullscreen = false
-                                fullscreenController.setFullscreen(false)
-                            } else {
-                                val worldX = offset.x + cameraOffsetPx
-                                if (feeding && state.eggPhase == EggPhase.HATCHED) {
-                                    viewModel.feedAt(worldX, offset.y)
-                                } else {
-                                    viewModel.tap(worldX, offset.y)
-                                }
-                            }
-                        }
-                    )
-                }
-                .pointerInput(Unit) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            if (!isFullscreen && activeGame == null &&
-                                state.eggPhase == EggPhase.HATCHED
-                            ) {
-                                viewModel.beginDragIfOnShark(
-                                    offset.x + cameraOffsetPx,
-                                    offset.y
-                                )
-                            }
-                        },
-                        onDragEnd = { viewModel.endDragShark() },
-                        onDragCancel = { viewModel.endDragShark() }
-                    ) { change, _ ->
-                        change.consume()
-                        viewModel.dragShark(
-                            change.position.x + cameraOffsetPx,
-                            change.position.y
-                        )
-                    }
-                }
-        )
-
         if (!isFullscreen && activeGame == null && activePanel == null &&
             state.eggPhase == EggPhase.HATCHED
         ) {
             val barBottom = with(density) {
                 (dirtHeightPx + bottomInsetPx).toDp()
             } + 8.dp
-
-            if (menuOpen) {
-                Box(
-                    modifier = Modifier
-                        .fillMaxSize()
-                        .clickable(
-                            interactionSource = remember { MutableInteractionSource() },
-                            indication = null,
-                            onClick = { menuOpen = false }
-                        )
-                )
-            }
+            val selectedFoodCount = state.foodCount(selectedFood)
 
             Column(
                 modifier = Modifier
@@ -503,8 +518,31 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     )
                     Spacer(modifier = Modifier.height(8.dp))
                 }
+                if (foodRowOpen) {
+                    if (selectedFoodCount <= 0) {
+                        Text(
+                            text = "OUT OF ${selectedFood.title} \u2014 VISIT STORE",
+                            color = colors.food.copy(alpha = 0.9f),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 10.sp,
+                            modifier = Modifier.padding(bottom = 4.dp)
+                        )
+                    }
+                    AquariumFoodRow(
+                        foodStock = state.foodStock,
+                        selected = selectedFood,
+                        colors = colors,
+                        onSelect = { kind ->
+                            selectedFood = kind
+                            feeding = true
+                            foodRowOpen = true
+                        }
+                    )
+                    Spacer(modifier = Modifier.height(4.dp))
+                }
                 AquariumNavBar(
-                    foodCount = state.foodCount,
+                    foodTitle = selectedFood.title,
+                    foodCount = selectedFoodCount,
                     feeding = feeding,
                     canGoLeft = reefSection > 0,
                     canGoRight = reefSection < TethysConfig.REEF_SECTIONS - 1,
@@ -514,22 +552,34 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     onPrev = { if (reefSection > 0) reefSection -= 1 },
                     onNext = { if (reefSection < TethysConfig.REEF_SECTIONS - 1) reefSection += 1 },
                     onFood = {
-                        if (state.foodCount > 0) {
-                            feeding = !feeding
+                        if (foodRowOpen) {
+                            foodRowOpen = false
+                            feeding = false
                         } else {
                             menuOpen = false
-                            activePanel = AquariumPanel.SHOP
+                            foodRowOpen = true
+                            feeding = true
                         }
                     },
                     onStore = {
                         menuOpen = false
+                        foodRowOpen = false
+                        feeding = false
                         activePanel = AquariumPanel.SHOP
                     },
                     onGames = {
                         menuOpen = false
+                        foodRowOpen = false
+                        feeding = false
                         activePanel = AquariumPanel.MINIGAMES
                     },
-                    onMenu = { menuOpen = !menuOpen }
+                    onMenu = {
+                        menuOpen = !menuOpen
+                        if (menuOpen) {
+                            foodRowOpen = false
+                            feeding = false
+                        }
+                    }
                 )
             }
         }
@@ -582,10 +632,10 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 AquariumPanel.SHOP -> ShopPanel(
                     coins = state.coins,
                     ownedItems = state.ownedItems,
-                    foodCount = state.foodCount,
+                    foodStock = state.foodStock,
                     colors = colors,
                     onBuy = { viewModel.buyItem(it) },
-                    onBuyFood = { viewModel.buyFood() },
+                    onBuyFood = { viewModel.buyFood(it) },
                     onClose = { activePanel = null }
                 )
                 AquariumPanel.SETTINGS -> SettingsPanel(
@@ -637,4 +687,10 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             null -> Unit
         }
     }
+}
+
+private fun foodColor(kind: FoodKind, colors: AquariumColors): Color = when (kind) {
+    FoodKind.PELLETS -> colors.food
+    FoodKind.FLAKES -> colors.bubble
+    FoodKind.KRILL -> colors.plant
 }

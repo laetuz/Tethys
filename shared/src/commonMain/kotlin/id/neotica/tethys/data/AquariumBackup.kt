@@ -21,7 +21,8 @@ fun encodeAquariumProgress(progress: AquariumProgress): String = buildString {
     append(";pb=").append(progress.pearlBest)
     append(";c=").append(progress.coins)
     append(";ow=").append(progress.ownedItems)
-    append(";fd=").append(progress.foodCount)
+    append(";fs=").append(progress.foodStock)
+    append(";fd=").append(parseFoodStock(progress.foodStock)[FoodKind.PELLETS] ?: 0)
 }
 
 fun decodeAquariumProgress(code: String): AquariumProgress? {
@@ -49,7 +50,15 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
     val pearlBest = (fields["pb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val coins = (fields["c"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val ownedItems = fields["ow"] ?: ""
-    val foodCount = (fields["fd"]?.toIntOrNull() ?: 0).coerceIn(0, MAX_PELLETS)
+    val stockField = fields["fs"]
+    val legacyPellets = (fields["fd"]?.toIntOrNull() ?: 0).coerceIn(0, MAX_FOOD_STOCK)
+    val foodStock = encodeFoodStock(
+        if (!stockField.isNullOrBlank()) {
+            parseFoodStock(stockField)
+        } else {
+            parseFoodStock(legacyFoodStock(legacyPellets))
+        }
+    )
     val owned = parseOwnedItems(ownedItems)
     val normalizedTheme = ((theme % THEME_COUNT) + THEME_COUNT) % THEME_COUNT
     val safeTheme = if (isThemeOwned(normalizedTheme, owned)) normalizedTheme else 0
@@ -71,6 +80,6 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
         pearlBest = pearlBest,
         coins = coins,
         ownedItems = ownedItems,
-        foodCount = foodCount
+        foodStock = foodStock
     )
 }

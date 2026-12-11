@@ -4,10 +4,11 @@ import androidx.compose.ui.unit.IntSize
 import id.neotica.tethys.data.AquariumProgress
 import id.neotica.tethys.data.AquariumStore
 import id.neotica.tethys.data.FREE_THEME_COUNT
-import id.neotica.tethys.data.MAX_PELLETS
-import id.neotica.tethys.data.PELLET_BUNDLE_SIZE
-import id.neotica.tethys.data.PELLET_PRICE
+import id.neotica.tethys.data.FoodKind
+import id.neotica.tethys.data.MAX_FOOD_STOCK
 import id.neotica.tethys.data.PurchaseResult
+import id.neotica.tethys.data.encodeFoodStock
+import id.neotica.tethys.data.parseFoodStock
 import id.neotica.tethys.data.ShopItem
 import id.neotica.tethys.data.ShopItemKind
 import id.neotica.tethys.data.isThemeOwned
@@ -86,7 +87,7 @@ class TethysViewModel(private val store: AquariumStore) {
             pearlBest = progress.pearlBest.coerceAtLeast(0),
             coins = progress.coins.coerceAtLeast(0),
             ownedItems = parseOwnedItems(progress.ownedItems),
-            foodCount = progress.foodCount.coerceIn(0, MAX_PELLETS)
+            foodStock = parseFoodStock(progress.foodStock)
         )
         lastNeedsCheckMillis = nowMillis()
     }
@@ -317,10 +318,13 @@ class TethysViewModel(private val store: AquariumStore) {
         val sharkCenterX = x + tw / 2f
         val sharkCenterY = y + th / 2f
 
+        val eatenFood = food.filter { f ->
+            hypot(f.x - sharkCenterX, f.y - sharkCenterY) < TethysConfig.SHARK_EAT_RADIUS
+        }
         val remainingFood = food.filterNot { f ->
             hypot(f.x - sharkCenterX, f.y - sharkCenterY) < TethysConfig.SHARK_EAT_RADIUS
         }
-        val ateFood = remainingFood.size < food.size
+        val ateFood = eatenFood.isNotEmpty()
 
         val moved = s.fish.map { f ->
             if (!f.alive) {
@@ -428,8 +432,10 @@ class TethysViewModel(private val store: AquariumStore) {
 
         val totalFishEaten = s.totalFishEaten + eatenCount
         if (ateFood) {
-            hunger = (hunger + TethysConfig.FOOD_HUNGER_GAIN).coerceAtMost(TethysConfig.NEED_MAX)
-            joy = (joy + TethysConfig.FOOD_JOY_GAIN).coerceAtMost(TethysConfig.NEED_MAX)
+            val satietyGain = eatenFood.sumOf { it.kind.satietyGain.toDouble() }.toFloat()
+            val joyGain = eatenFood.sumOf { it.kind.joyGain.toDouble() }.toFloat()
+            hunger = (hunger + satietyGain).coerceAtMost(TethysConfig.NEED_MAX)
+            joy = (joy + joyGain).coerceAtMost(TethysConfig.NEED_MAX)
         }
         if (eatenCount > 0) {
             hunger = (hunger + TethysConfig.FISH_HUNGER_GAIN).coerceAtMost(TethysConfig.NEED_MAX)
@@ -488,7 +494,7 @@ class TethysViewModel(private val store: AquariumStore) {
                     pearlBest = s.pearlBest,
                     coins = s.coins,
                     ownedItems = ownedItemsString(s.ownedItems),
-                    foodCount = s.foodCount
+                    foodStock = encodeFoodStock(s.foodStock)
                 )
             )
         }
@@ -753,17 +759,22 @@ class TethysViewModel(private val store: AquariumStore) {
         _uiState.value = s.copy(food = food, hasInteracted = true)
     }
 
-    fun feedAt(x: Float, y: Float): Boolean {
+    fun feedAt(x: Float, y: Float, kind: FoodKind = FoodKind.default): Boolean {
         val s = _uiState.value
-        if (s.eggPhase != EggPhase.HATCHED || s.foodCount <= 0) return false
+        val count = s.foodCount(kind)
+        if (s.eggPhase != EggPhase.HATCHED || count <= 0) return false
         val food = (s.food + FoodState(
             x = x.coerceIn(0f, maxWidthPx),
             y = y.coerceIn(0f, maxHeightPx),
-            spawnFrame = s.frameCount
+            spawnFrame = s.frameCount,
+            kind = kind
         )).takeLast(TethysConfig.MAX_FOOD)
+        val stock = s.foodStock.toMutableMap().apply {
+            this[kind] = (count - 1).coerceAtLeast(0)
+        }
         val updated = s.copy(
             food = food,
-            foodCount = (s.foodCount - 1).coerceAtLeast(0),
+            foodStock = stock,
             hasInteracted = true
         )
         _uiState.value = updated
@@ -779,6 +790,8 @@ class TethysViewModel(private val store: AquariumStore) {
 
         val ripple = GlassRippleState(worldX, worldY, s.frameCount)
         val ripples = (s.ripples + ripple).takeLast(TethysConfig.MAX_GLASS_RIPPLES)
+        val startleRadius = (viewportWidthPx * TethysConfig.GLASS_STARTLE_RADIUS_FACTOR)
+            .coerceAtLeast(TethysConfig.GLASS_STARTLE_MIN_RADIUS)
 
         val startled = s.fish.map { f ->
             if (!f.alive) return@map f
@@ -786,7 +799,7 @@ class TethysViewModel(private val store: AquariumStore) {
             val cx = f.x + fw / 2f
             val cy = f.y + fh / 2f
             val distance = hypot(cx - worldX, cy - worldY)
-            if (distance > TethysConfig.GLASS_STARTLE_RADIUS) return@map f
+            if (distance > startleRadius) return@map f
             val dx = cx - worldX
             val dy = cy - worldY
             val len = hypot(dx, dy).coerceAtLeast(1f)
@@ -957,7 +970,7 @@ class TethysViewModel(private val store: AquariumStore) {
                 pearlBest = s.pearlBest,
                 coins = s.coins,
                 ownedItems = ownedItemsString(s.ownedItems),
-                foodCount = s.foodCount
+                foodStock = encodeFoodStock(s.foodStock)
             )
         )
     }
@@ -980,7 +993,7 @@ class TethysViewModel(private val store: AquariumStore) {
             pearlBest = s.pearlBest,
             coins = s.coins,
             ownedItems = ownedItemsString(s.ownedItems),
-            foodCount = s.foodCount
+            foodStock = encodeFoodStock(s.foodStock)
         )
     }
 
@@ -1016,7 +1029,7 @@ class TethysViewModel(private val store: AquariumStore) {
             pearlBest = progress.pearlBest.coerceAtLeast(0),
             coins = progress.coins.coerceAtLeast(0),
             ownedItems = owned,
-            foodCount = progress.foodCount.coerceIn(0, MAX_PELLETS)
+            foodStock = parseFoodStock(progress.foodStock)
         )
         _uiState.value = updated
         if (hatched) {
@@ -1169,13 +1182,17 @@ class TethysViewModel(private val store: AquariumStore) {
         return PurchaseResult.BOUGHT
     }
 
-    fun buyFood(): PurchaseResult {
+    fun buyFood(kind: FoodKind): PurchaseResult {
         val s = _uiState.value
-        if (s.coins < PELLET_PRICE) return PurchaseResult.NOT_ENOUGH_COINS
-        if (s.foodCount >= MAX_PELLETS) return PurchaseResult.FULL
+        val count = s.foodCount(kind)
+        if (s.coins < kind.price) return PurchaseResult.NOT_ENOUGH_COINS
+        if (count >= MAX_FOOD_STOCK) return PurchaseResult.FULL
+        val stock = s.foodStock.toMutableMap().apply {
+            this[kind] = (count + kind.bundleSize).coerceAtMost(MAX_FOOD_STOCK)
+        }
         val updated = s.copy(
-            coins = s.coins - PELLET_PRICE,
-            foodCount = (s.foodCount + PELLET_BUNDLE_SIZE).coerceAtMost(MAX_PELLETS)
+            coins = s.coins - kind.price,
+            foodStock = stock
         )
         _uiState.value = updated
         persist(updated)

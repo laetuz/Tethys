@@ -40,8 +40,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.neotica.tethys.data.AquariumProgress
-import id.neotica.tethys.data.PELLET_BUNDLE_SIZE
-import id.neotica.tethys.data.PELLET_PRICE
+import id.neotica.tethys.data.FoodKind
 import id.neotica.tethys.data.PurchaseResult
 import id.neotica.tethys.data.ShopItem
 import id.neotica.tethys.data.ShopItemKind
@@ -109,6 +108,7 @@ fun AquariumFab(
 
 @Composable
 fun AquariumNavBar(
+    foodTitle: String,
     foodCount: Int,
     feeding: Boolean,
     canGoLeft: Boolean,
@@ -140,7 +140,7 @@ fun AquariumNavBar(
         )
         NavBarDivider(colors)
         NavBarSegment(
-            label = "FOOD \u00d7$foodCount",
+            label = "$foodTitle \u00d7$foodCount",
             selected = feeding,
             accent = colors.food,
             colors = colors,
@@ -186,6 +186,47 @@ fun AquariumNavBar(
             colors = colors,
             onClick = onNext
         )
+    }
+}
+
+@Composable
+fun AquariumFoodRow(
+    foodStock: Map<FoodKind, Int>,
+    selected: FoodKind,
+    colors: AquariumColors,
+    onSelect: (FoodKind) -> Unit,
+    modifier: Modifier = Modifier
+) {
+    Row(
+        modifier = modifier
+            .fillMaxWidth()
+            .height(42.dp)
+            .background(Color.Black)
+            .border(1.dp, colors.shark.copy(alpha = 0.5f)),
+        verticalAlignment = Alignment.CenterVertically
+    ) {
+        FoodKind.entries.forEachIndexed { index, kind ->
+            if (index > 0) NavBarDivider(colors)
+            val isSelected = kind == selected
+            Box(
+                modifier = Modifier
+                    .weight(1f)
+                    .fillMaxHeight()
+                    .background(
+                        if (isSelected) colors.food.copy(alpha = 0.16f) else Color.Transparent
+                    )
+                    .clickable { onSelect(kind) },
+                contentAlignment = Alignment.Center
+            ) {
+                Text(
+                    text = "${kind.glyph} ${kind.title} \u00d7${foodStock[kind] ?: 0}",
+                    color = if (isSelected) colors.food else colors.shark.copy(alpha = 0.8f),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp,
+                    maxLines = 1
+                )
+            }
+        }
     }
 }
 
@@ -572,10 +613,10 @@ private fun GameInfo(
 fun ShopPanel(
     coins: Int,
     ownedItems: Set<String>,
-    foodCount: Int,
+    foodStock: Map<FoodKind, Int>,
     colors: AquariumColors,
     onBuy: (ShopItem) -> PurchaseResult,
-    onBuyFood: () -> PurchaseResult,
+    onBuyFood: (FoodKind) -> PurchaseResult,
     onClose: () -> Unit
 ) {
     var message by remember { mutableStateOf<String?>(null) }
@@ -599,20 +640,22 @@ fun ShopPanel(
                 fontSize = 11.sp,
                 modifier = Modifier.padding(top = 4.dp, bottom = 2.dp)
             )
-            ActionRow(
-                label = "PELLETS \u00d7$PELLET_BUNDLE_SIZE \u00b7 $PELLET_PRICE \u00b7 HELD $foodCount",
-                colors = colors,
-                onClick = {
-                    when (onBuyFood()) {
-                        PurchaseResult.BOUGHT ->
-                            message = "BOUGHT PELLETS \u00d7$PELLET_BUNDLE_SIZE"
-                        PurchaseResult.NOT_ENOUGH_COINS ->
-                            message = "NEED ${PELLET_PRICE - coins} MORE COINS"
-                        PurchaseResult.FULL -> message = "PELLET POUCH FULL"
-                        PurchaseResult.ALREADY_OWNED -> message = "ALREADY OWNED"
+            FoodKind.entries.forEach { kind ->
+                ActionRow(
+                    label = "${kind.title} \u00d7${kind.bundleSize} \u00b7 ${kind.price} \u00b7 HELD ${foodStock[kind] ?: 0}",
+                    colors = colors,
+                    onClick = {
+                        when (onBuyFood(kind)) {
+                            PurchaseResult.BOUGHT ->
+                                message = "BOUGHT ${kind.title} \u00d7${kind.bundleSize}"
+                            PurchaseResult.NOT_ENOUGH_COINS ->
+                                message = "NEED ${kind.price - coins} MORE COINS"
+                            PurchaseResult.FULL -> message = "${kind.title} POUCH FULL"
+                            PurchaseResult.ALREADY_OWNED -> message = "ALREADY OWNED"
+                        }
                     }
-                }
-            )
+                )
+            }
             ShopSection(
                 title = "TANK DECOR",
                 kind = ShopItemKind.DECORATION,

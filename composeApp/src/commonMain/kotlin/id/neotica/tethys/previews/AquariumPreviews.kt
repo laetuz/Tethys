@@ -12,6 +12,9 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.unit.dp
 import id.neotica.tethys.data.AquariumProgress
 import id.neotica.tethys.data.AquariumStore
+import id.neotica.tethys.data.FoodKind
+import id.neotica.tethys.data.encodeFoodStock
+import id.neotica.tethys.feature.tethys.AquariumFoodRow
 import id.neotica.tethys.feature.tethys.AquariumMenu
 import id.neotica.tethys.feature.tethys.AquariumNavBar
 import id.neotica.tethys.feature.tethys.LorePanel
@@ -52,7 +55,9 @@ private fun previewProgress(
     duel: Int = 24,
     pearl: Int = 12,
     owned: String = "shell,crown,theme_ice",
-    food: Int = 12
+    foodStock: String = encodeFoodStock(
+        mapOf(FoodKind.PELLETS to 12, FoodKind.FLAKES to 5, FoodKind.KRILL to 2)
+    )
 ): AquariumProgress = AquariumProgress(
     totalFishEaten = fish,
     themeIndex = theme,
@@ -69,7 +74,7 @@ private fun previewProgress(
     pearlBest = pearl,
     coins = coins,
     ownedItems = owned,
-    foodCount = food
+    foodStock = foodStock
 )
 
 @Composable
@@ -192,7 +197,11 @@ private fun ShopPanelPreview() {
         ShopPanel(
             coins = 13,
             ownedItems = setOf("shell", "crown", "theme_ice"),
-            foodCount = 12,
+            foodStock = mapOf(
+                FoodKind.PELLETS to 12,
+                FoodKind.FLAKES to 5,
+                FoodKind.KRILL to 0
+            ),
             colors = aquariumColors(0),
             onBuy = { PurchaseResult.NOT_ENOUGH_COINS },
             onBuyFood = { PurchaseResult.BOUGHT },
@@ -209,6 +218,7 @@ private fun AquariumNavBarPreview() {
         contentAlignment = Alignment.BottomCenter
     ) {
         AquariumNavBar(
+            foodTitle = "PELLETS",
             foodCount = 6,
             feeding = true,
             canGoLeft = true,
@@ -222,6 +232,27 @@ private fun AquariumNavBarPreview() {
             onStore = {},
             onGames = {},
             onMenu = {},
+            modifier = Modifier.padding(8.dp)
+        )
+    }
+}
+
+@Preview
+@Composable
+private fun AquariumFoodRowPreview() {
+    Box(
+        modifier = Modifier.fillMaxSize().background(Color.Black),
+        contentAlignment = Alignment.BottomCenter
+    ) {
+        AquariumFoodRow(
+            foodStock = mapOf(
+                FoodKind.PELLETS to 12,
+                FoodKind.FLAKES to 5,
+                FoodKind.KRILL to 2
+            ),
+            selected = FoodKind.PELLETS,
+            colors = aquariumColors(0),
+            onSelect = {},
             modifier = Modifier.padding(8.dp)
         )
     }

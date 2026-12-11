@@ -13,6 +13,7 @@ import androidx.compose.ui.unit.TextUnit
 fun Food(
     x: Float,
     y: Float,
+    text: String,
     color: Color,
     fontSize: TextUnit,
     modifier: Modifier = Modifier
@@ -20,7 +21,7 @@ fun Food(
     val density = LocalDensity.current
 
     Text(
-        text = "•",
+        text = text,
         color = color,
         fontFamily = FontFamily.Monospace,
         fontSize = fontSize,

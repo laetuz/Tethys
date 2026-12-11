@@ -21,7 +21,9 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         pearlBest = prefs.getInt(KEY_PEARL_BEST, 0),
         coins = prefs.getInt(KEY_COINS, 0),
         ownedItems = prefs.getString(KEY_OWNED_ITEMS, "") ?: "",
-        foodCount = prefs.getInt(KEY_FOOD_COUNT, 0)
+        foodStock = prefs.getString(KEY_FOOD_STOCK, null)
+            ?.takeIf { it.isNotBlank() }
+            ?: legacyFoodStock(prefs.getInt(KEY_FOOD_COUNT, 0))
     )
 
     override fun save(progress: AquariumProgress) {
@@ -41,7 +43,11 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
             .putInt(KEY_PEARL_BEST, progress.pearlBest)
             .putInt(KEY_COINS, progress.coins)
             .putString(KEY_OWNED_ITEMS, progress.ownedItems)
-            .putInt(KEY_FOOD_COUNT, progress.foodCount)
+            .putString(KEY_FOOD_STOCK, progress.foodStock)
+            .putInt(
+                KEY_FOOD_COUNT,
+                parseFoodStock(progress.foodStock)[FoodKind.PELLETS] ?: 0
+            )
             .apply()
     }
 
@@ -61,6 +67,7 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         const val KEY_PEARL_BEST = "pearl_best"
         const val KEY_COINS = "coins"
         const val KEY_OWNED_ITEMS = "owned_items"
+        const val KEY_FOOD_STOCK = "food_stock"
         const val KEY_FOOD_COUNT = "food_count"
     }
 }

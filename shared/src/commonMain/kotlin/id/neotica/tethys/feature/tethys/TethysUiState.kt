@@ -1,6 +1,7 @@
 package id.neotica.tethys.feature.tethys
 
 import androidx.compose.ui.unit.IntSize
+import id.neotica.tethys.data.FoodKind
 
 enum class SharkMood {
     HAPPY,
@@ -56,9 +57,11 @@ data class TethysUiState(
     val pearlBest: Int = 0,
     val coins: Int = 0,
     val ownedItems: Set<String> = emptySet(),
-    val foodCount: Int = 0,
+    val foodStock: Map<FoodKind, Int> = emptyMap(),
     val angerTimer: Int = 0
 ) {
+    fun foodCount(kind: FoodKind): Int = foodStock[kind] ?: 0
+
     val isBiting: Boolean get() = bitingTimer > 0f
 }
 
@@ -80,7 +83,8 @@ data class FishState(
 data class FoodState(
     val x: Float,
     val y: Float,
-    val spawnFrame: Float
+    val spawnFrame: Float,
+    val kind: FoodKind = FoodKind.PELLETS
 )
 
 data class GlassRippleState(

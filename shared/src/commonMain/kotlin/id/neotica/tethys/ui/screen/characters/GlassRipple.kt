@@ -18,18 +18,26 @@ fun GlassRipple(
 ) {
     Canvas(modifier = modifier) {
         val clamped = progress.coerceIn(0f, 1f)
-        val alpha = (1f - clamped) * 0.6f
-        val radius = 4.dp.toPx() + clamped * 24.dp.toPx()
+        val alpha = (1f - clamped) * 0.75f
+        val radius = 5.dp.toPx() + clamped * 38.dp.toPx()
         drawCircle(
             color = color.copy(alpha = alpha),
             radius = radius,
             center = Offset(x, y),
-            style = Stroke(width = 1.2.dp.toPx())
+            style = Stroke(width = 1.8.dp.toPx())
         )
-        if (clamped > 0.2f) {
+        if (clamped > 0.15f) {
             drawCircle(
-                color = color.copy(alpha = alpha * 0.6f),
-                radius = radius * 0.55f,
+                color = color.copy(alpha = alpha * 0.7f),
+                radius = radius * 0.62f,
+                center = Offset(x, y),
+                style = Stroke(width = 1.3.dp.toPx())
+            )
+        }
+        if (clamped > 0.4f) {
+            drawCircle(
+                color = color.copy(alpha = alpha * 0.5f),
+                radius = radius * 0.32f,
                 center = Offset(x, y),
                 style = Stroke(width = 1.dp.toPx())
             )

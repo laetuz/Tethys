@@ -33,8 +33,6 @@ object TethysConfig {
     const val PET_JOY_GAIN = 6f
     const val PET_ENERGY_GAIN = 2f
     const val PET_COOLDOWN_FRAMES = 30
-    const val FOOD_HUNGER_GAIN = 20f
-    const val FOOD_JOY_GAIN = 3f
     const val FISH_HUNGER_GAIN = 12f
     const val FISH_JOY_GAIN = 5f
 
@@ -81,9 +79,10 @@ object TethysConfig {
     const val PLANT_INITIAL = 6
     const val REEF_SECTIONS = 3
 
-    const val GLASS_RIPPLE_LIFETIME_FRAMES = 28f
+    const val GLASS_RIPPLE_LIFETIME_FRAMES = 60f
     const val MAX_GLASS_RIPPLES = 3
-    const val GLASS_STARTLE_RADIUS = 54f
+    const val GLASS_STARTLE_RADIUS_FACTOR = 0.6f
+    const val GLASS_STARTLE_MIN_RADIUS = 160f
     const val GLASS_CURIOSITY_FRAMES = 45
     const val GLASS_CURIOSITY_DISTANCE_FACTOR = 0.75f
 

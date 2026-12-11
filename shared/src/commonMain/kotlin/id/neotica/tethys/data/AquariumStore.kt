@@ -16,7 +16,7 @@ data class AquariumProgress(
     val pearlBest: Int = 0,
     val coins: Int = 0,
     val ownedItems: String = "",
-    val foodCount: Int = 0
+    val foodStock: String = ""
 )
 
 interface AquariumStore {

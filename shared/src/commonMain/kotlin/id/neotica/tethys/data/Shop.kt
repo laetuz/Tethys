@@ -35,9 +35,6 @@ enum class PurchaseResult {
 
 const val FREE_THEME_COUNT = 3
 
-const val PELLET_BUNDLE_SIZE = 5
-const val PELLET_PRICE = 5
-const val MAX_PELLETS = 999
 
 fun parseOwnedItems(value: String): Set<String> =
     value.split(',')
