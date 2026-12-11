@@ -74,8 +74,8 @@ configure<com.android.build.api.dsl.ApplicationExtension> {
         applicationId = "id.neotica.tethys"
         minSdk = 28
         targetSdk = 36
-        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 11
-        versionName = "1.2.0-beta.3"
+        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 12
+        versionName = "1.2.0-beta.4"
     }
 
     val hasReleaseKeys = keystoreProperty("storeFile")?.let { rootProject.file(it).exists() } == true

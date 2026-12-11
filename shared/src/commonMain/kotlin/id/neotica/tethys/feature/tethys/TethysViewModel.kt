@@ -32,6 +32,7 @@ class TethysViewModel(private val store: AquariumStore) {
     private var maxHeightPx = 0f
     private var viewportWidthPx = 0f
     private var worldSections = 1
+    private var sharkBottomInsetPx = 0f
     private var boundsInitialized = false
     private var worldInitialized = false
     private var dragLastX = 0f
@@ -92,9 +93,15 @@ class TethysViewModel(private val store: AquariumStore) {
         lastNeedsCheckMillis = nowMillis()
     }
 
-    fun setBounds(widthPx: Float, heightPx: Float, sections: Int = 1) {
+    fun setBounds(
+        widthPx: Float,
+        heightPx: Float,
+        sections: Int = 1,
+        sharkBottomInsetPx: Float = 0f
+    ) {
         viewportWidthPx = widthPx
         worldSections = sections.coerceAtLeast(1)
+        this.sharkBottomInsetPx = sharkBottomInsetPx.coerceAtLeast(0f)
         maxWidthPx = widthPx * worldSections
         maxHeightPx = heightPx
         if (!boundsInitialized && widthPx > 0 && heightPx > 0) {
@@ -298,22 +305,35 @@ class TethysViewModel(private val store: AquariumStore) {
             x += vx
             y += vy
 
-            if (x + tw > maxWidthPx) {
+            val maxSharkX = (maxWidthPx - tw).coerceAtLeast(0f)
+            val maxSharkY = (maxHeightPx - sharkBottomInsetPx - th).coerceAtLeast(0f)
+            if (x > maxSharkX) {
                 vx = -vx
-                x = (maxWidthPx - tw).coerceAtLeast(0f)
+                x = maxSharkX
             } else if (x < 0f) {
                 vx = -vx
                 x = 0f
             }
 
-            if (y + th > maxHeightPx) {
+            if (y > maxSharkY) {
                 vy = -vy
-                y = (maxHeightPx - th).coerceAtLeast(0f)
+                y = maxSharkY
             } else if (y < 0f) {
                 vy = -vy
                 y = 0f
             }
         }
+
+        val maxSharkX = (maxWidthPx - tw).coerceAtLeast(0f)
+        val maxSharkY = (maxHeightPx - sharkBottomInsetPx - th).coerceAtLeast(0f)
+        if (!x.isFinite() || !y.isFinite() || !vx.isFinite() || !vy.isFinite()) {
+            x = maxWidthPx / 2f
+            y = maxHeightPx / 2f
+            vx = 0f
+            vy = 0f
+        }
+        x = x.coerceIn(0f, maxSharkX)
+        y = y.coerceIn(0f, maxSharkY)
 
         val sharkCenterX = x + tw / 2f
         val sharkCenterY = y + th / 2f
@@ -874,8 +894,10 @@ class TethysViewModel(private val store: AquariumStore) {
 
         val tw = s.textSize.width.toFloat()
         val th = s.textSize.height.toFloat()
-        val newX = (x - tw / 2f).coerceIn(0f, (maxWidthPx - tw).coerceAtLeast(0f))
-        val newY = (y - th / 2f).coerceIn(0f, (maxHeightPx - th).coerceAtLeast(0f))
+        val maxSharkX = (maxWidthPx - tw).coerceAtLeast(0f)
+        val maxSharkY = (maxHeightPx - sharkBottomInsetPx - th).coerceAtLeast(0f)
+        val newX = (x - tw / 2f).coerceIn(0f, maxSharkX)
+        val newY = (y - th / 2f).coerceIn(0f, maxSharkY)
         val vx = (x - dragLastX).coerceIn(-12f, 12f)
         val vy = (y - dragLastY).coerceIn(-12f, 12f)
         dragDistancePx += hypot(x - dragLastX, y - dragLastY)

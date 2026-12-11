@@ -27,7 +27,6 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -101,7 +100,6 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
     var feeding by remember { mutableStateOf(false) }
     var foodRowOpen by remember { mutableStateOf(false) }
     var selectedFood by remember { mutableStateOf(FoodKind.default) }
-    var cameraOffsetState by remember { mutableFloatStateOf(0f) }
     val unlockedLore = unlockedLoreCount(state.totalFishEaten)
     val hasUnseenLore = state.eggPhase == EggPhase.HATCHED && unlockedLore > state.loreSeen
 
@@ -167,54 +165,6 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         modifier = Modifier
             .fillMaxSize()
             .background(Color.Black)
-            .pointerInput(Unit) {
-                detectTapGestures(
-                    onTap = { offset ->
-                        if (activeGame != null || activePanel != null) {
-                            return@detectTapGestures
-                        }
-                        if (isFullscreen) {
-                            isFullscreen = false
-                            fullscreenController.setFullscreen(false)
-                        } else {
-                            if (menuOpen) menuOpen = false
-                            val worldX = offset.x + cameraOffsetState
-                            if (feeding && state.eggPhase == EggPhase.HATCHED) {
-                                val fed = viewModel.feedAt(worldX, offset.y, selectedFood)
-                                if (fed) {
-                                    haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                } else {
-                                    viewModel.tapGlass(worldX, offset.y)
-                                }
-                            } else {
-                                viewModel.tap(worldX, offset.y)
-                            }
-                        }
-                    }
-                )
-            }
-            .pointerInput(Unit) {
-                detectDragGestures(
-                    onDragStart = { offset ->
-                        if (!isFullscreen && activeGame == null && activePanel == null &&
-                            state.eggPhase == EggPhase.HATCHED
-                        ) {
-                            viewModel.beginDragIfOnShark(
-                                offset.x + cameraOffsetState,
-                                offset.y
-                            )
-                        }
-                    },
-                    onDragEnd = { viewModel.endDragShark() },
-                    onDragCancel = { viewModel.endDragShark() }
-                ) { change, _ ->
-                    change.consume()
-                    viewModel.dragShark(
-                        change.position.x + cameraOffsetState,
-                        change.position.y
-                    )
-                }
-            }
     ) {
         val widthPx = with(density) { maxWidth.toPx() }
         val heightPx = with(density) { maxHeight.toPx() }
@@ -227,17 +177,25 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         val dirtHeightPx = with(density) { 24.dp.toPx() }
         val waterBottomY = (heightPx - bottomInsetPx - dirtHeightPx).coerceAtLeast(0f)
         val worldWidthPx = widthPx * TethysConfig.REEF_SECTIONS
+        val inputSectionOffsetPx = reefSection * widthPx
+        val bottomBarVisible = !isFullscreen && activeGame == null &&
+            activePanel == null && state.eggPhase == EggPhase.HATCHED
+        val sharkBottomInsetPx = if (bottomBarVisible) {
+            with(density) { 108.dp.toPx() }
+        } else {
+            0f
+        }
         val cameraOffsetPx by animateFloatAsState(
-            targetValue = reefSection * widthPx,
+            targetValue = inputSectionOffsetPx,
             animationSpec = tween(durationMillis = 280),
             label = "reefCamera"
         )
-        LaunchedEffect(cameraOffsetPx) { cameraOffsetState = cameraOffsetPx }
 
         viewModel.setBounds(
             widthPx = widthPx,
             heightPx = waterBottomY,
-            sections = TethysConfig.REEF_SECTIONS
+            sections = TethysConfig.REEF_SECTIONS,
+            sharkBottomInsetPx = sharkBottomInsetPx
         )
 
         LaunchedEffect(Unit) {
@@ -260,6 +218,54 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             modifier = Modifier
                 .fillMaxSize()
                 .clipToBounds()
+                .pointerInput(inputSectionOffsetPx, feeding, selectedFood) {
+                    detectTapGestures(
+                        onTap = { offset ->
+                            if (activeGame != null || activePanel != null) {
+                                return@detectTapGestures
+                            }
+                            if (isFullscreen) {
+                                isFullscreen = false
+                                fullscreenController.setFullscreen(false)
+                            } else {
+                                if (menuOpen) menuOpen = false
+                                val worldX = offset.x + inputSectionOffsetPx
+                                if (feeding && state.eggPhase == EggPhase.HATCHED) {
+                                    val fed = viewModel.feedAt(worldX, offset.y, selectedFood)
+                                    if (fed) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
+                                    } else {
+                                        viewModel.tapGlass(worldX, offset.y)
+                                    }
+                                } else {
+                                    viewModel.tap(worldX, offset.y)
+                                }
+                            }
+                        }
+                    )
+                }
+                .pointerInput(inputSectionOffsetPx) {
+                    detectDragGestures(
+                        onDragStart = { offset ->
+                            if (!isFullscreen && activeGame == null &&
+                                activePanel == null && state.eggPhase == EggPhase.HATCHED
+                            ) {
+                                viewModel.beginDragIfOnShark(
+                                    offset.x + inputSectionOffsetPx,
+                                    offset.y
+                                )
+                            }
+                        },
+                        onDragEnd = { viewModel.endDragShark() },
+                        onDragCancel = { viewModel.endDragShark() }
+                    ) { change, _ ->
+                        change.consume()
+                        viewModel.dragShark(
+                            change.position.x + inputSectionOffsetPx,
+                            change.position.y
+                        )
+                    }
+                }
         ) {
             Box(
                 modifier = Modifier
