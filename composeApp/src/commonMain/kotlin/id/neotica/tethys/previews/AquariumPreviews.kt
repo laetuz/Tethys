@@ -223,6 +223,8 @@ private fun AquariumNavBarPreview() {
             feeding = true,
             canGoLeft = true,
             canGoRight = false,
+            sharkOnLeft = false,
+            sharkOnRight = true,
             menuOpen = false,
             hasNewBadge = true,
             colors = aquariumColors(0),

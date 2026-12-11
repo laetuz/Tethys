@@ -113,6 +113,8 @@ fun AquariumNavBar(
     feeding: Boolean,
     canGoLeft: Boolean,
     canGoRight: Boolean,
+    sharkOnLeft: Boolean,
+    sharkOnRight: Boolean,
     menuOpen: Boolean,
     hasNewBadge: Boolean,
     colors: AquariumColors,
@@ -135,6 +137,7 @@ fun AquariumNavBar(
         SectionArrow(
             pointsRight = false,
             enabled = canGoLeft,
+            hasShark = sharkOnLeft,
             colors = colors,
             onClick = onPrev
         )
@@ -183,6 +186,7 @@ fun AquariumNavBar(
         SectionArrow(
             pointsRight = true,
             enabled = canGoRight,
+            hasShark = sharkOnRight,
             colors = colors,
             onClick = onNext
         )
@@ -270,6 +274,7 @@ private fun NavBarDivider(colors: AquariumColors) {
 private fun SectionArrow(
     pointsRight: Boolean,
     enabled: Boolean,
+    hasShark: Boolean,
     colors: AquariumColors,
     onClick: () -> Unit
 ) {
@@ -279,6 +284,15 @@ private fun SectionArrow(
             .clickable(enabled = enabled, onClick = onClick),
         contentAlignment = Alignment.Center
     ) {
+        if (hasShark) {
+            Box(
+                modifier = Modifier
+                    .align(Alignment.TopCenter)
+                    .padding(top = 5.dp)
+                    .size(4.dp)
+                    .background(colors.food, CircleShape)
+            )
+        }
         Canvas(modifier = Modifier.size(width = 14.dp, height = 18.dp)) {
             val w = size.width
             val h = size.height

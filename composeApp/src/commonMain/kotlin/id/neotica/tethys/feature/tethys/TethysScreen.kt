@@ -3,8 +3,8 @@ package id.neotica.tethys.feature.tethys
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
-import androidx.compose.foundation.gestures.detectDragGestures
-import androidx.compose.foundation.gestures.detectTapGestures
+import androidx.compose.foundation.gestures.awaitEachGesture
+import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.Column
@@ -38,6 +38,7 @@ import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.input.pointer.changedToUpIgnoreConsumed
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -178,6 +179,12 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         val waterBottomY = (heightPx - bottomInsetPx - dirtHeightPx).coerceAtLeast(0f)
         val worldWidthPx = widthPx * TethysConfig.REEF_SECTIONS
         val inputSectionOffsetPx = reefSection * widthPx
+        val sharkSection = if (widthPx > 0f) {
+            ((state.sharkX + state.textSize.width / 2f) / widthPx).toInt()
+                .coerceIn(0, TethysConfig.REEF_SECTIONS - 1)
+        } else {
+            reefSection
+        }
         val bottomBarVisible = !isFullscreen && activeGame == null &&
             activePanel == null && state.eggPhase == EggPhase.HATCHED
         val sharkBottomInsetPx = if (bottomBarVisible) {
@@ -219,51 +226,56 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 .fillMaxSize()
                 .clipToBounds()
                 .pointerInput(inputSectionOffsetPx, feeding, selectedFood) {
-                    detectTapGestures(
-                        onTap = { offset ->
-                            if (activeGame != null || activePanel != null) {
-                                return@detectTapGestures
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val start = down.position
+                        val startWorldX = start.x + inputSectionOffsetPx
+                        val startY = start.y
+                        val canDragShark = !isFullscreen && activeGame == null &&
+                            activePanel == null && state.eggPhase == EggPhase.HATCHED &&
+                            viewModel.isOnShark(startWorldX, startY)
+                        val dragSlop = viewConfiguration.touchSlop * 2f
+                        var dragging = false
+
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.changedToUpIgnoreConsumed()) break
+                            if (!dragging && canDragShark &&
+                                (change.position - start).getDistance() > dragSlop
+                            ) {
+                                dragging = true
+                                viewModel.beginDragShark(startWorldX, startY)
                             }
+                            if (dragging) {
+                                change.consume()
+                                viewModel.dragShark(
+                                    change.position.x + inputSectionOffsetPx,
+                                    change.position.y
+                                )
+                            }
+                        }
+
+                        if (dragging) {
+                            viewModel.endDragShark()
+                        } else if (activeGame == null && activePanel == null) {
                             if (isFullscreen) {
                                 isFullscreen = false
                                 fullscreenController.setFullscreen(false)
                             } else {
                                 if (menuOpen) menuOpen = false
-                                val worldX = offset.x + inputSectionOffsetPx
                                 if (feeding && state.eggPhase == EggPhase.HATCHED) {
-                                    val fed = viewModel.feedAt(worldX, offset.y, selectedFood)
+                                    val fed = viewModel.feedAt(startWorldX, startY, selectedFood)
                                     if (fed) {
                                         haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     } else {
-                                        viewModel.tapGlass(worldX, offset.y)
+                                        viewModel.tapGlass(startWorldX, startY)
                                     }
                                 } else {
-                                    viewModel.tap(worldX, offset.y)
+                                    viewModel.tap(startWorldX, startY)
                                 }
                             }
                         }
-                    )
-                }
-                .pointerInput(inputSectionOffsetPx) {
-                    detectDragGestures(
-                        onDragStart = { offset ->
-                            if (!isFullscreen && activeGame == null &&
-                                activePanel == null && state.eggPhase == EggPhase.HATCHED
-                            ) {
-                                viewModel.beginDragIfOnShark(
-                                    offset.x + inputSectionOffsetPx,
-                                    offset.y
-                                )
-                            }
-                        },
-                        onDragEnd = { viewModel.endDragShark() },
-                        onDragCancel = { viewModel.endDragShark() }
-                    ) { change, _ ->
-                        change.consume()
-                        viewModel.dragShark(
-                            change.position.x + inputSectionOffsetPx,
-                            change.position.y
-                        )
                     }
                 }
         ) {
@@ -552,6 +564,8 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     feeding = feeding,
                     canGoLeft = reefSection > 0,
                     canGoRight = reefSection < TethysConfig.REEF_SECTIONS - 1,
+                    sharkOnLeft = sharkSection < reefSection,
+                    sharkOnRight = sharkSection > reefSection,
                     menuOpen = menuOpen,
                     hasNewBadge = hasUnseenLore,
                     colors = colors,

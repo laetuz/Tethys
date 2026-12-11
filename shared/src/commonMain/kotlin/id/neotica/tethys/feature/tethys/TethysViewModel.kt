@@ -875,17 +875,27 @@ class TethysViewModel(private val store: AquariumStore) {
         _uiState.value = s.copy(fish = updated, hasInteracted = true)
     }
 
-    fun beginDragIfOnShark(x: Float, y: Float) {
+    fun isOnShark(x: Float, y: Float): Boolean {
         val s = _uiState.value
         val tw = s.textSize.width.toFloat()
         val th = s.textSize.height.toFloat()
-        if (x < s.sharkX || x > s.sharkX + tw || y < s.sharkY || y > s.sharkY + th) return
+        return x >= s.sharkX && x <= s.sharkX + tw &&
+            y >= s.sharkY && y <= s.sharkY + th
+    }
 
+    fun beginDragShark(x: Float, y: Float) {
+        val s = _uiState.value
+        if (s.eggPhase != EggPhase.HATCHED) return
         dragLastX = x
         dragLastY = y
         dragStartedAtMillis = nowMillis()
         dragDistancePx = 0f
         _uiState.value = s.copy(isDragging = true, hasInteracted = true)
+    }
+
+    fun beginDragIfOnShark(x: Float, y: Float) {
+        if (!isOnShark(x, y)) return
+        beginDragShark(x, y)
     }
 
     fun dragShark(x: Float, y: Float) {
