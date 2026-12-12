@@ -1,6 +1,5 @@
 package id.neotica.tethys.feature.tethys
 
-import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -33,7 +32,6 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.font.FontFamily
@@ -111,15 +109,9 @@ fun AquariumNavBar(
     foodTitle: String,
     foodCount: Int,
     feeding: Boolean,
-    canGoLeft: Boolean,
-    canGoRight: Boolean,
-    sharkOnLeft: Boolean,
-    sharkOnRight: Boolean,
     menuOpen: Boolean,
     hasNewBadge: Boolean,
     colors: AquariumColors,
-    onPrev: () -> Unit,
-    onNext: () -> Unit,
     onFood: () -> Unit,
     onStore: () -> Unit,
     onGames: () -> Unit,
@@ -134,14 +126,6 @@ fun AquariumNavBar(
             .border(1.dp, colors.shark.copy(alpha = 0.5f)),
         verticalAlignment = Alignment.CenterVertically
     ) {
-        SectionArrow(
-            pointsRight = false,
-            enabled = canGoLeft,
-            hasShark = sharkOnLeft,
-            colors = colors,
-            onClick = onPrev
-        )
-        NavBarDivider(colors)
         NavBarSegment(
             label = "$foodTitle \u00d7$foodCount",
             selected = feeding,
@@ -183,13 +167,6 @@ fun AquariumNavBar(
                 modifier = Modifier.size(40.dp)
             )
         }
-        SectionArrow(
-            pointsRight = true,
-            enabled = canGoRight,
-            hasShark = sharkOnRight,
-            colors = colors,
-            onClick = onNext
-        )
     }
 }
 
@@ -268,52 +245,6 @@ private fun NavBarDivider(colors: AquariumColors) {
             .height(26.dp)
             .background(colors.shark.copy(alpha = 0.25f))
     )
-}
-
-@Composable
-private fun SectionArrow(
-    pointsRight: Boolean,
-    enabled: Boolean,
-    hasShark: Boolean,
-    colors: AquariumColors,
-    onClick: () -> Unit
-) {
-    Box(
-        modifier = Modifier
-            .size(width = 44.dp, height = 50.dp)
-            .clickable(enabled = enabled, onClick = onClick),
-        contentAlignment = Alignment.Center
-    ) {
-        if (hasShark) {
-            Box(
-                modifier = Modifier
-                    .align(Alignment.TopCenter)
-                    .padding(top = 5.dp)
-                    .size(4.dp)
-                    .background(colors.food, CircleShape)
-            )
-        }
-        Canvas(modifier = Modifier.size(width = 14.dp, height = 18.dp)) {
-            val w = size.width
-            val h = size.height
-            val path = Path().apply {
-                if (pointsRight) {
-                    moveTo(0f, 0f)
-                    lineTo(w, h / 2f)
-                    lineTo(0f, h)
-                } else {
-                    moveTo(w, 0f)
-                    lineTo(0f, h / 2f)
-                    lineTo(w, h)
-                }
-                close()
-            }
-            drawPath(
-                path = path,
-                color = colors.shark.copy(alpha = if (enabled) 0.85f else 0.2f)
-            )
-        }
-    }
 }
 
 @Composable

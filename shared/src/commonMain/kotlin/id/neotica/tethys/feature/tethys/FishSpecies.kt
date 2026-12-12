@@ -62,10 +62,3 @@ val fishSpawnSlots: List<FishSpecies> = buildList {
     repeat(2) { add(FishSpecies.PUFFER) }
     add(FishSpecies.ANGLER)
 }
-
-val worldFishSpawnSlots: List<FishSpecies> = buildList {
-    repeat(12) { add(FishSpecies.MINNOW) }
-    repeat(6) { add(FishSpecies.TUNA) }
-    repeat(4) { add(FishSpecies.PUFFER) }
-    add(FishSpecies.ANGLER)
-}

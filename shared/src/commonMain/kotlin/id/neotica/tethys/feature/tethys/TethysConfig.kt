@@ -77,7 +77,6 @@ object TethysConfig {
 
     const val MAX_PLANTS = 10
     const val PLANT_INITIAL = 6
-    const val REEF_SECTIONS = 3
 
     const val GLASS_RIPPLE_LIFETIME_FRAMES = 60f
     const val MAX_GLASS_RIPPLES = 3

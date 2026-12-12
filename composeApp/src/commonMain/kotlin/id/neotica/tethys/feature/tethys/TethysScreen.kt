@@ -2,8 +2,6 @@ package id.neotica.tethys.feature.tethys
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.gestures.awaitEachGesture
-import androidx.compose.foundation.pager.HorizontalPager
-import androidx.compose.foundation.pager.rememberPagerState
 import androidx.compose.foundation.gestures.awaitFirstDown
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
@@ -30,7 +28,6 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
@@ -47,7 +44,6 @@ import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
-import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import id.neotica.tethys.games.BubblePopperGame
@@ -81,7 +77,6 @@ import id.neotica.tethys.utils.nowMillis
 import kotlin.math.roundToInt
 import kotlin.math.sin
 import kotlinx.coroutines.isActive
-import kotlinx.coroutines.launch
 import org.koin.compose.koinInject
 
 private const val SHARK_FONT_SIZE = 5
@@ -99,10 +94,6 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
     var menuOpen by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf<AquariumPanel?>(null) }
     var activeGame by remember { mutableStateOf<MiniGame?>(null) }
-    val pagerState = rememberPagerState(
-        initialPage = TethysConfig.REEF_SECTIONS / 2
-    ) { TethysConfig.REEF_SECTIONS }
-    val pagerScope = rememberCoroutineScope()
     var feeding by remember { mutableStateOf(false) }
     var foodRowOpen by remember { mutableStateOf(false) }
     var selectedFood by remember { mutableStateOf(FoodKind.default) }
@@ -182,13 +173,6 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         }
         val dirtHeightPx = with(density) { 24.dp.toPx() }
         val waterBottomY = (heightPx - bottomInsetPx - dirtHeightPx).coerceAtLeast(0f)
-        val worldWidthPx = widthPx * TethysConfig.REEF_SECTIONS
-        val sharkSection = if (widthPx > 0f) {
-            ((state.sharkX + state.textSize.width / 2f) / widthPx).toInt()
-                .coerceIn(0, TethysConfig.REEF_SECTIONS - 1)
-        } else {
-            pagerState.currentPage
-        }
         val bottomBarVisible = !isFullscreen && activeGame == null &&
             activePanel == null && state.eggPhase == EggPhase.HATCHED
         val sharkBottomInsetPx = if (bottomBarVisible) {
@@ -200,7 +184,6 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
         viewModel.setBounds(
             widthPx = widthPx,
             heightPx = waterBottomY,
-            sections = TethysConfig.REEF_SECTIONS,
             sharkBottomInsetPx = sharkBottomInsetPx
         )
 
@@ -220,225 +203,196 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
             color = colors.ground
         )
 
-        HorizontalPager(
-            state = pagerState,
-            modifier = Modifier.fillMaxSize(),
-            userScrollEnabled = false
-        ) { page ->
-            val pageOffsetPx = page * widthPx
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .clipToBounds()
-                    .pointerInput(page, feeding, selectedFood) {
-                        awaitEachGesture {
-                            val down = awaitFirstDown()
-                            val start = down.position
-                            val startWorldX = start.x + pageOffsetPx
-                            val startY = start.y
-                            val canDragShark = !isFullscreen && activeGame == null &&
-                                activePanel == null && state.eggPhase == EggPhase.HATCHED &&
-                                viewModel.isOnShark(startWorldX, startY)
-                            val dragSlop = viewConfiguration.touchSlop * 2f
-                            var dragging = false
+        Box(
+            modifier = Modifier
+                .fillMaxSize()
+                .clipToBounds()
+                .pointerInput(feeding, selectedFood) {
+                    awaitEachGesture {
+                        val down = awaitFirstDown()
+                        val start = down.position
+                        val startWorldX = start.x
+                        val startY = start.y
+                        val canDragShark = !isFullscreen && activeGame == null &&
+                            activePanel == null && state.eggPhase == EggPhase.HATCHED &&
+                            viewModel.isOnShark(startWorldX, startY)
+                        val dragSlop = viewConfiguration.touchSlop * 2f
+                        var dragging = false
 
-                            while (true) {
-                                val event = awaitPointerEvent()
-                                val change = event.changes.firstOrNull { it.id == down.id } ?: break
-                                if (change.changedToUpIgnoreConsumed()) break
-                                if (!dragging && canDragShark &&
-                                    (change.position - start).getDistance() > dragSlop
-                                ) {
-                                    dragging = true
-                                    viewModel.beginDragShark(startWorldX, startY)
-                                }
-                                if (dragging) {
-                                    change.consume()
-                                    viewModel.dragShark(
-                                        change.position.x + pageOffsetPx,
-                                        change.position.y
-                                    )
-                                }
+                        while (true) {
+                            val event = awaitPointerEvent()
+                            val change = event.changes.firstOrNull { it.id == down.id } ?: break
+                            if (change.changedToUpIgnoreConsumed()) break
+                            if (!dragging && canDragShark &&
+                                (change.position - start).getDistance() > dragSlop
+                            ) {
+                                dragging = true
+                                viewModel.beginDragShark(startWorldX, startY)
                             }
-
                             if (dragging) {
-                                viewModel.endDragShark()
-                            } else if (activeGame == null && activePanel == null) {
-                                if (isFullscreen) {
-                                    isFullscreen = false
-                                    fullscreenController.setFullscreen(false)
-                                } else {
-                                    if (menuOpen) menuOpen = false
-                                    if (feeding && state.eggPhase == EggPhase.HATCHED) {
-                                        val fed = viewModel.feedAt(startWorldX, startY, selectedFood)
-                                        if (fed) {
-                                            haptic.performHapticFeedback(HapticFeedbackType.LongPress)
-                                        } else {
-                                            viewModel.tapGlass(startWorldX, startY)
-                                        }
+                                change.consume()
+                                viewModel.dragShark(change.position.x, change.position.y)
+                            }
+                        }
+
+                        if (dragging) {
+                            viewModel.endDragShark()
+                        } else if (activeGame == null && activePanel == null) {
+                            if (isFullscreen) {
+                                isFullscreen = false
+                                fullscreenController.setFullscreen(false)
+                            } else {
+                                if (menuOpen) menuOpen = false
+                                if (feeding && state.eggPhase == EggPhase.HATCHED) {
+                                    val fed = viewModel.feedAt(startWorldX, startY, selectedFood)
+                                    if (fed) {
+                                        haptic.performHapticFeedback(HapticFeedbackType.LongPress)
                                     } else {
-                                        viewModel.tap(startWorldX, startY)
+                                        viewModel.tapGlass(startWorldX, startY)
                                     }
+                                } else {
+                                    viewModel.tap(startWorldX, startY)
                                 }
                             }
                         }
                     }
-            ) {
-                Box(
-                    modifier = Modifier
-                        .requiredWidth(with(density) { worldWidthPx.toDp() })
-                        .fillMaxHeight()
-                        .offset { IntOffset(-pageOffsetPx.roundToInt(), 0) }
-                ) {
-                        val decorationStyle = TextStyle(
-                            fontFamily = FontFamily.Monospace,
-                            fontSize = 12.sp,
-                            lineHeight = 12.sp
-                        )
-                        tankDecorations
-                            .filter { it.id in state.ownedItems }
-                            .forEach { decoration ->
-                                val measured = remember(decoration.art) {
-                                    textMeasurer.measure(
-                                        AnnotatedString(decoration.art),
-                                        decorationStyle
-                                    )
-                                }
-                                TankDecoration(
-                                    art = decoration.art,
-                                    x = worldWidthPx * decoration.xFraction - measured.size.width / 2f,
-                                    y = waterBottomY - measured.size.height,
-                                    color = decorationColor(decoration.id, colors)
-                                )
-                            }
-
-                        state.plants.forEach { plant ->
-                            Seaweed(
-                                x = plant.x,
-                                bottomY = waterBottomY,
-                                height = plant.height,
-                                variant = plant.glyphVariant,
-                                phase = plant.phase,
-                                frameCount = state.frameCount,
-                                color = colors.plant
-                            )
-                        }
-
-                        state.bubbles.forEach { bubble ->
-                            Bubble(x = bubble.x, y = bubble.y, color = colors.bubble)
-                        }
-
-                        state.food.forEach { food ->
-                            Food(
-                                x = food.x,
-                                y = food.y,
-                                text = food.kind.glyph,
-                                color = foodColor(food.kind, colors),
-                                fontSize = 18.sp
-                            )
-                        }
-
-                        state.fish.forEach { fish ->
-                            if (fish.alive) {
-                                Fish(
-                                    species = fish.species,
-                                    x = fish.x,
-                                    y = fish.y,
-                                    velocityX = fish.velocityX,
-                                    puffed = fish.puffedTimer > 0,
-                                    color = colors.fishColor(fish.species),
-                                    lureOn = (state.frameCount / 30f).toInt() % 2 == 0
-                                )
-                            }
-                        }
-
-                        if (state.eggPhase != EggPhase.HATCHED) {
-                            val wobble = sin(state.frameCount * 0.09f) * 2.5f
-                            Egg(
-                                x = state.eggX + wobble,
-                                y = state.eggY,
-                                art = eggArt(state.eggPhase, (state.frameCount / 5f).toInt()),
-                                color = colors.shark,
-                                fontSize = 12.sp
-                            )
-                            val blink = (0.55f + 0.45f * sin(state.frameCount * 0.07f)).coerceIn(0.15f, 1f)
-                            val promptY = (state.eggY - with(density) { 20.dp.toPx() })
-                                .coerceAtLeast(topInsetPx + 8f)
-                            Text(
-                                text = "TAP THE EGG TO HATCH",
-                                color = colors.shark.copy(alpha = blink),
-                                fontFamily = FontFamily.Monospace,
-                                fontSize = 11.sp,
-                                textAlign = TextAlign.Center,
-                                modifier = Modifier
-                                    .fillMaxWidth()
-                                    .offset(y = with(density) { promptY.toDp() })
-                            )
-                        }
-
-                        if (state.eggPhase == EggPhase.HATCHED) {
-                            Shark(
-                                x = state.sharkX,
-                                y = state.sharkY,
-                                velocityX = state.velocityX,
-                                isBiting = state.isBiting,
-                                frameCount = state.frameCount,
-                                color = colors.shark,
-                                onSizeChanged = { viewModel.updateTextSize(it) },
-                                fontSize = SHARK_FONT_SIZE.sp
-                            )
-                            if ("crown" in state.ownedItems) {
-                                Text(
-                                    text = "♛",
-                                    color = colors.food,
-                                    fontFamily = FontFamily.Monospace,
-                                    fontSize = 14.sp,
-                                    modifier = Modifier.offset(
-                                        x = with(density) {
-                                            (state.sharkX + state.textSize.width * 0.42f).toDp()
-                                        },
-                                        y = with(density) {
-                                            (state.sharkY - 24f)
-                                                .coerceAtLeast(topInsetPx + 4f)
-                                                .toDp()
-                                        }
-                                    )
-                                )
-                            }
-                        }
-
-                        state.thought?.let { thought ->
-                            ThoughtBubble(
-                                x = state.sharkX + state.textSize.width * 0.65f,
-                                y = (state.sharkY - 26f).coerceAtLeast(topInsetPx + 8f),
-                                text = thought,
-                                color = colors.shark
-                            )
-                        }
-
-                        state.ripples.forEach { ripple ->
-                            GlassRipple(
-                                x = ripple.x,
-                                y = ripple.y,
-                                progress = ((state.frameCount - ripple.spawnFrame) /
-                                    TethysConfig.GLASS_RIPPLE_LIFETIME_FRAMES).coerceIn(0f, 1f),
-                                color = colors.shark,
-                                modifier = Modifier.fillMaxSize()
-                            )
-                        }
                 }
-                if (!isFullscreen && activeGame == null && activePanel == null) {
-                    Text(
-                        text = "${page + 1}",
-                        color = colors.shark.copy(alpha = 0.22f),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 10.sp,
-                        modifier = Modifier
-                            .align(Alignment.TopCenter)
-                            .statusBarsPadding()
-                            .padding(top = 8.dp)
+        ) {
+            val decorationStyle = TextStyle(
+                fontFamily = FontFamily.Monospace,
+                fontSize = 12.sp,
+                lineHeight = 12.sp
+            )
+            tankDecorations
+                .filter { it.id in state.ownedItems }
+                .forEach { decoration ->
+                    val measured = remember(decoration.art) {
+                        textMeasurer.measure(
+                            AnnotatedString(decoration.art),
+                            decorationStyle
+                        )
+                    }
+                    TankDecoration(
+                        art = decoration.art,
+                        x = widthPx * decoration.xFraction - measured.size.width / 2f,
+                        y = waterBottomY - measured.size.height,
+                        color = decorationColor(decoration.id, colors)
                     )
                 }
+
+            state.plants.forEach { plant ->
+                Seaweed(
+                    x = plant.x,
+                    bottomY = waterBottomY,
+                    height = plant.height,
+                    variant = plant.glyphVariant,
+                    phase = plant.phase,
+                    frameCount = state.frameCount,
+                    color = colors.plant
+                )
+            }
+
+            state.bubbles.forEach { bubble ->
+                Bubble(x = bubble.x, y = bubble.y, color = colors.bubble)
+            }
+
+            state.food.forEach { food ->
+                Food(
+                    x = food.x,
+                    y = food.y,
+                    text = food.kind.glyph,
+                    color = foodColor(food.kind, colors),
+                    fontSize = 18.sp
+                )
+            }
+
+            state.fish.forEach { fish ->
+                if (fish.alive) {
+                    Fish(
+                        species = fish.species,
+                        x = fish.x,
+                        y = fish.y,
+                        velocityX = fish.velocityX,
+                        puffed = fish.puffedTimer > 0,
+                        color = colors.fishColor(fish.species),
+                        lureOn = (state.frameCount / 30f).toInt() % 2 == 0
+                    )
+                }
+            }
+
+            if (state.eggPhase != EggPhase.HATCHED) {
+                val wobble = sin(state.frameCount * 0.09f) * 2.5f
+                Egg(
+                    x = state.eggX + wobble,
+                    y = state.eggY,
+                    art = eggArt(state.eggPhase, (state.frameCount / 5f).toInt()),
+                    color = colors.shark,
+                    fontSize = 12.sp
+                )
+                val blink = (0.55f + 0.45f * sin(state.frameCount * 0.07f)).coerceIn(0.15f, 1f)
+                val promptY = (state.eggY - with(density) { 20.dp.toPx() })
+                    .coerceAtLeast(topInsetPx + 8f)
+                Text(
+                    text = "TAP THE EGG TO HATCH",
+                    color = colors.shark.copy(alpha = blink),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    textAlign = TextAlign.Center,
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .offset(y = with(density) { promptY.toDp() })
+                )
+            }
+
+            if (state.eggPhase == EggPhase.HATCHED) {
+                Shark(
+                    x = state.sharkX,
+                    y = state.sharkY,
+                    velocityX = state.velocityX,
+                    isBiting = state.isBiting,
+                    frameCount = state.frameCount,
+                    color = colors.shark,
+                    onSizeChanged = { viewModel.updateTextSize(it) },
+                    fontSize = SHARK_FONT_SIZE.sp
+                )
+                if ("crown" in state.ownedItems) {
+                    Text(
+                        text = "♛",
+                        color = colors.food,
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 14.sp,
+                        modifier = Modifier.offset(
+                            x = with(density) {
+                                (state.sharkX + state.textSize.width * 0.42f).toDp()
+                            },
+                            y = with(density) {
+                                (state.sharkY - 24f)
+                                    .coerceAtLeast(topInsetPx + 4f)
+                                    .toDp()
+                            }
+                        )
+                    )
+                }
+            }
+
+            state.thought?.let { thought ->
+                ThoughtBubble(
+                    x = state.sharkX + state.textSize.width * 0.65f,
+                    y = (state.sharkY - 26f).coerceAtLeast(topInsetPx + 8f),
+                    text = thought,
+                    color = colors.shark
+                )
+            }
+
+            state.ripples.forEach { ripple ->
+                GlassRipple(
+                    x = ripple.x,
+                    y = ripple.y,
+                    progress = ((state.frameCount - ripple.spawnFrame) /
+                        TethysConfig.GLASS_RIPPLE_LIFETIME_FRAMES).coerceIn(0f, 1f),
+                    color = colors.shark,
+                    modifier = Modifier.fillMaxSize()
+                )
             }
         }
 
@@ -580,25 +534,9 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     foodTitle = selectedFood.title,
                     foodCount = selectedFoodCount,
                     feeding = feeding,
-                    canGoLeft = pagerState.currentPage > 0,
-                    canGoRight = pagerState.currentPage < TethysConfig.REEF_SECTIONS - 1,
-                    sharkOnLeft = sharkSection < pagerState.currentPage,
-                    sharkOnRight = sharkSection > pagerState.currentPage,
                     menuOpen = menuOpen,
                     hasNewBadge = hasUnseenLore,
                     colors = colors,
-                    onPrev = {
-                        val target = pagerState.currentPage - 1
-                        if (target >= 0) {
-                            pagerScope.launch { pagerState.animateScrollToPage(target) }
-                        }
-                    },
-                    onNext = {
-                        val target = pagerState.currentPage + 1
-                        if (target < TethysConfig.REEF_SECTIONS) {
-                            pagerScope.launch { pagerState.animateScrollToPage(target) }
-                        }
-                    },
                     onFood = {
                         if (foodRowOpen) {
                             foodRowOpen = false

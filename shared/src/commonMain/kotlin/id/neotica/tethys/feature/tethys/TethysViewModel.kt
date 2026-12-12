@@ -31,7 +31,6 @@ class TethysViewModel(private val store: AquariumStore) {
     private var maxWidthPx = 0f
     private var maxHeightPx = 0f
     private var viewportWidthPx = 0f
-    private var worldSections = 1
     private var sharkBottomInsetPx = 0f
     private var boundsInitialized = false
     private var worldInitialized = false
@@ -93,20 +92,14 @@ class TethysViewModel(private val store: AquariumStore) {
         lastNeedsCheckMillis = nowMillis()
     }
 
-    fun setBounds(
-        widthPx: Float,
-        heightPx: Float,
-        sections: Int = 1,
-        sharkBottomInsetPx: Float = 0f
-    ) {
+    fun setBounds(widthPx: Float, heightPx: Float, sharkBottomInsetPx: Float = 0f) {
         viewportWidthPx = widthPx
-        worldSections = sections.coerceAtLeast(1)
         this.sharkBottomInsetPx = sharkBottomInsetPx.coerceAtLeast(0f)
-        maxWidthPx = widthPx * worldSections
+        maxWidthPx = widthPx
         maxHeightPx = heightPx
         if (!boundsInitialized && widthPx > 0 && heightPx > 0) {
             boundsInitialized = true
-            val plantCount = TethysConfig.PLANT_INITIAL * worldSections
+            val plantCount = TethysConfig.PLANT_INITIAL
             _uiState.value = _uiState.value.copy(
                 sharkX = maxWidthPx / 2f,
                 sharkY = maxHeightPx / 2f,
@@ -148,7 +141,7 @@ class TethysViewModel(private val store: AquariumStore) {
         if (maxWidthPx <= 0f || maxHeightPx <= 0f) return
         worldInitialized = true
         val s = _uiState.value
-        val slots = (if (worldSections > 1) worldFishSpawnSlots else fishSpawnSlots).shuffled()
+        val slots = fishSpawnSlots.shuffled()
         val spacing = maxWidthPx / (slots.size + 1)
         _uiState.value = s.copy(
             sharkX = maxWidthPx / 2f,
