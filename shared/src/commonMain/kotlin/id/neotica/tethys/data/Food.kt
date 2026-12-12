@@ -7,11 +7,15 @@ enum class FoodKind(
     val bundleSize: Int,
     val price: Int,
     val satietyGain: Float,
-    val joyGain: Float
+    val joyGain: Float,
+    val eatenByFish: Boolean = true
 ) {
     PELLETS("pellets", "PELLETS", "\u2022", 5, 5, 18f, 2f),
     FLAKES("flakes", "FLAKES", "*", 5, 8, 6f, 10f),
-    KRILL("krill", "KRILL", "~", 3, 9, 30f, 1f);
+    KRILL("krill", "KRILL", "~", 3, 9, 30f, 1f),
+    MINNOW("minnow", "MINNOW", "><>", 3, 6, 10f, 8f, eatenByFish = false),
+    TUNA("tuna", "TUNA", "<><", 2, 10, 24f, 4f, eatenByFish = false),
+    PUFFER("puffer", "PUFFER", "<o>", 1, 12, 16f, 14f, eatenByFish = false);
 
     companion object {
         val default: FoodKind = PELLETS

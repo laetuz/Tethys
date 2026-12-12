@@ -9,14 +9,12 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.WindowInsets
 import androidx.compose.foundation.layout.asPaddingValues
-import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.navigationBars
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.requiredWidth
 import androidx.compose.foundation.layout.statusBars
 import androidx.compose.foundation.layout.statusBarsPadding
 import androidx.compose.material3.Text
@@ -54,6 +52,8 @@ import id.neotica.tethys.games.MiniGame
 import id.neotica.tethys.games.PearlDiveGame
 import id.neotica.tethys.games.ReefRunGame
 import id.neotica.tethys.data.FoodKind
+import id.neotica.tethys.feature.lore.loreEntries
+import id.neotica.tethys.feature.lore.unlockedLoreCount
 import id.neotica.tethys.games.TidalSerpentGame
 import id.neotica.tethys.ui.LocalFullscreenController
 import id.neotica.tethys.ui.screen.characters.Bubble
@@ -264,7 +264,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 lineHeight = 12.sp
             )
             tankDecorations
-                .filter { it.id in state.ownedItems }
+                .filter { it.id in state.equippedItems }
                 .forEach { decoration ->
                     val measured = remember(decoration.art) {
                         textMeasurer.measure(
@@ -355,7 +355,7 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     onSizeChanged = { viewModel.updateTextSize(it) },
                     fontSize = SHARK_FONT_SIZE.sp
                 )
-                if ("crown" in state.ownedItems) {
+                if ("crown" in state.equippedItems) {
                     Text(
                         text = "♛",
                         color = colors.food,
@@ -618,9 +618,11 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 AquariumPanel.SHOP -> ShopPanel(
                     coins = state.coins,
                     ownedItems = state.ownedItems,
+                    equippedItems = state.equippedItems,
                     foodStock = state.foodStock,
                     colors = colors,
                     onBuy = { viewModel.buyItem(it) },
+                    onToggleEquip = { viewModel.toggleEquip(it) },
                     onBuyFood = { viewModel.buyFood(it) },
                     onClose = { activePanel = null }
                 )
@@ -679,4 +681,7 @@ private fun foodColor(kind: FoodKind, colors: AquariumColors): Color = when (kin
     FoodKind.PELLETS -> colors.food
     FoodKind.FLAKES -> colors.bubble
     FoodKind.KRILL -> colors.plant
+    FoodKind.MINNOW -> colors.fishColor(FishSpecies.MINNOW)
+    FoodKind.TUNA -> colors.fishColor(FishSpecies.TUNA)
+    FoodKind.PUFFER -> colors.fishColor(FishSpecies.PUFFER)
 }

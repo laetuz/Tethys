@@ -19,11 +19,13 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -45,11 +47,19 @@ import id.neotica.tethys.data.ShopItemKind
 import id.neotica.tethys.data.shopItems
 import id.neotica.tethys.data.decodeAquariumProgress
 import id.neotica.tethys.data.encodeAquariumProgress
-import id.neotica.tethys.games.DUEL_ENTRY_COST
-import id.neotica.tethys.games.DUEL_WIN_REWARD
+import id.neotica.tethys.feature.lore.fishToNextLevel
+import id.neotica.tethys.feature.lore.levelForFish
+import id.neotica.tethys.feature.lore.loreBody
+import id.neotica.tethys.feature.lore.loreCharacters
+import id.neotica.tethys.feature.lore.loreEntries
+import id.neotica.tethys.feature.lore.loreEntryLabel
+import id.neotica.tethys.feature.lore.unlockedLoreCount
 import id.neotica.tethys.ui.LocalBackupFileController
 import id.neotica.tethys.ui.LocalWallpaperLauncher
 import id.neotica.tethys.ui.theme.AquariumColors
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.isActive
+import kotlin.random.Random
 
 enum class AquariumPanel {
     STATS,
@@ -178,34 +188,41 @@ fun AquariumFoodRow(
     onSelect: (FoodKind) -> Unit,
     modifier: Modifier = Modifier
 ) {
-    Row(
+    Box(
         modifier = modifier
             .fillMaxWidth()
             .height(42.dp)
             .background(Color.Black)
-            .border(1.dp, colors.shark.copy(alpha = 0.5f)),
-        verticalAlignment = Alignment.CenterVertically
+            .border(1.dp, colors.shark.copy(alpha = 0.5f))
     ) {
-        FoodKind.entries.forEachIndexed { index, kind ->
-            if (index > 0) NavBarDivider(colors)
-            val isSelected = kind == selected
-            Box(
-                modifier = Modifier
-                    .weight(1f)
-                    .fillMaxHeight()
-                    .background(
-                        if (isSelected) colors.food.copy(alpha = 0.16f) else Color.Transparent
+        Row(
+            modifier = Modifier
+                .fillMaxHeight()
+                .horizontalScroll(rememberScrollState()),
+            verticalAlignment = Alignment.CenterVertically
+        ) {
+            FoodKind.entries.forEachIndexed { index, kind ->
+                if (index > 0) NavBarDivider(colors)
+                val isSelected = kind == selected
+                Box(
+                    modifier = Modifier
+                        .width(112.dp)
+                        .fillMaxHeight()
+                        .background(
+                            if (isSelected) colors.food.copy(alpha = 0.16f)
+                            else Color.Transparent
+                        )
+                        .clickable { onSelect(kind) },
+                    contentAlignment = Alignment.Center
+                ) {
+                    Text(
+                        text = "${kind.glyph} ${kind.title} \u00d7${foodStock[kind] ?: 0}",
+                        color = if (isSelected) colors.food else colors.shark.copy(alpha = 0.8f),
+                        fontFamily = FontFamily.Monospace,
+                        fontSize = 10.sp,
+                        maxLines = 1
                     )
-                    .clickable { onSelect(kind) },
-                contentAlignment = Alignment.Center
-            ) {
-                Text(
-                    text = "${kind.glyph} ${kind.title} \u00d7${foodStock[kind] ?: 0}",
-                    color = if (isSelected) colors.food else colors.shark.copy(alpha = 0.8f),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 10.sp,
-                    maxLines = 1
-                )
+                }
             }
         }
     }
@@ -409,55 +426,170 @@ fun LorePanel(
 ) {
     val level = levelForFish(fishEaten)
     val unlocked = unlockedLoreCount(fishEaten)
+    var tab by remember { mutableStateOf(LoreTab.STORY) }
     TerminalPanel(title = "LORE", colors = colors, onClose = onClose) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp)
+        ) {
+            LoreTabButton(
+                label = "STORY",
+                selected = tab == LoreTab.STORY,
+                colors = colors,
+                onClick = { tab = LoreTab.STORY }
+            )
+            LoreTabButton(
+                label = "CHARACTER",
+                selected = tab == LoreTab.CHARACTER,
+                colors = colors,
+                onClick = { tab = LoreTab.CHARACTER }
+            )
+        }
+        Spacer(modifier = Modifier.height(10.dp))
+        when (tab) {
+            LoreTab.STORY -> {
+                Text(
+                    text = "DEEP-SEA OBSERVATION FEED 7-B · LV $level · " +
+                        "$unlocked/${loreEntries.size} DECLASSIFIED",
+                    color = colors.shark.copy(alpha = 0.55f),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 10.sp
+                )
+                Spacer(modifier = Modifier.height(10.dp))
+                Column(
+                    modifier = Modifier
+                        .heightIn(max = 460.dp)
+                        .verticalScroll(rememberScrollState())
+                ) {
+                    loreEntries.forEachIndexed { index, entry ->
+                        val isUnlocked = level >= entry.unlockLevel
+                        Text(
+                            text = ">> ${loreEntryLabel(entry)} · LV ${entry.unlockLevel}",
+                            color = colors.shark.copy(alpha = if (isUnlocked) 0.8f else 0.35f),
+                            fontFamily = FontFamily.Monospace,
+                            fontSize = 11.sp
+                        )
+                        if (isUnlocked) {
+                            Text(
+                                text = entry.title,
+                                color = colors.shark,
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 12.sp
+                            )
+                            Text(
+                                text = loreBody(entry, fishEaten, sharkAgeMillis),
+                                color = colors.shark.copy(alpha = 0.85f),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp,
+                                lineHeight = 15.sp
+                            )
+                        } else {
+                            Text(
+                                text = "[ SEALED — LV ${entry.unlockLevel} ]",
+                                color = colors.shark.copy(alpha = 0.35f),
+                                fontFamily = FontFamily.Monospace,
+                                fontSize = 11.sp
+                            )
+                        }
+                        if (index != loreEntries.lastIndex) {
+                            Spacer(modifier = Modifier.height(12.dp))
+                        }
+                    }
+                }
+            }
+
+            LoreTab.CHARACTER -> CharacterArchive(colors)
+        }
+    }
+}
+
+private enum class LoreTab {
+    STORY,
+    CHARACTER
+}
+
+@Composable
+private fun LoreTabButton(
+    label: String,
+    selected: Boolean,
+    colors: AquariumColors,
+    onClick: () -> Unit
+) {
+    Box(
+        modifier = Modifier
+            .background(
+                if (selected) colors.shark.copy(alpha = 0.14f) else Color.Transparent
+            )
+            .border(
+                1.dp,
+                colors.shark.copy(alpha = if (selected) 0.7f else 0.25f)
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+    ) {
         Text(
-            text = "DEEP-SEA OBSERVATION FEED 7-B · LV $level · " +
-                "$unlocked/${loreEntries.size} DECLASSIFIED",
-            color = colors.shark.copy(alpha = 0.55f),
+            text = label,
+            color = if (selected) colors.shark else colors.shark.copy(alpha = 0.5f),
             fontFamily = FontFamily.Monospace,
             fontSize = 10.sp
         )
-        Spacer(modifier = Modifier.height(10.dp))
-        Column(
-            modifier = Modifier
-                .heightIn(max = 460.dp)
-                .verticalScroll(rememberScrollState())
-        ) {
-            loreEntries.forEachIndexed { index, entry ->
-                val isUnlocked = level >= entry.unlockLevel
-                Text(
-                    text = ">> ${loreEntryLabel(entry)} · LV ${entry.unlockLevel}",
-                    color = colors.shark.copy(alpha = if (isUnlocked) 0.8f else 0.35f),
-                    fontFamily = FontFamily.Monospace,
-                    fontSize = 11.sp
-                )
-                if (isUnlocked) {
-                    Text(
-                        text = entry.title,
-                        color = colors.shark,
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 12.sp
-                    )
-                    Text(
-                        text = loreBody(entry, fishEaten, sharkAgeMillis),
-                        color = colors.shark.copy(alpha = 0.85f),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp,
-                        lineHeight = 15.sp
-                    )
-                } else {
-                    Text(
-                        text = "[ SEALED — LV ${entry.unlockLevel} ]",
-                        color = colors.shark.copy(alpha = 0.35f),
-                        fontFamily = FontFamily.Monospace,
-                        fontSize = 11.sp
-                    )
-                }
-                if (index != loreEntries.lastIndex) {
-                    Spacer(modifier = Modifier.height(12.dp))
-                }
-            }
+    }
+}
+
+@Composable
+private fun CharacterArchive(colors: AquariumColors) {
+    if (loreCharacters.isEmpty()) {
+        Text(
+            text = "[ NO CHARACTERS ON FILE ]",
+            color = colors.shark.copy(alpha = 0.5f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp
+        )
+        return
+    }
+    val character = remember { loreCharacters.random() }
+    var frame by remember(character.id) {
+        mutableStateOf(character.frames.random())
+    }
+    LaunchedEffect(character.id) {
+        while (isActive) {
+            delay(Random.nextLong(2_200L, 3_800L))
+            frame = character.frames.filter { it.id != frame.id }.random()
         }
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(max = 460.dp),
+        horizontalAlignment = Alignment.CenterHorizontally
+    ) {
+        Text(
+            text = "CHARACTER ${character.number.toString().padStart(3, '0')} · ${character.name}",
+            color = colors.shark.copy(alpha = 0.6f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp
+        )
+        Text(
+            text = "POSE · ${frame.label}",
+            color = colors.shark,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 11.sp
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = frame.art,
+            color = colors.shark,
+            fontFamily = FontFamily.Monospace,
+            fontSize = 12.sp,
+            lineHeight = 12.sp
+        )
+        Spacer(modifier = Modifier.height(16.dp))
+        Text(
+            text = "THE ARCHIVE SHUFFLES ITSELF",
+            color = colors.shark.copy(alpha = 0.35f),
+            fontFamily = FontFamily.Monospace,
+            fontSize = 10.sp
+        )
     }
 }
 
@@ -558,9 +690,11 @@ private fun GameInfo(
 fun ShopPanel(
     coins: Int,
     ownedItems: Set<String>,
+    equippedItems: Set<String>,
     foodStock: Map<FoodKind, Int>,
     colors: AquariumColors,
     onBuy: (ShopItem) -> PurchaseResult,
+    onToggleEquip: (ShopItem) -> Unit,
     onBuyFood: (FoodKind) -> PurchaseResult,
     onClose: () -> Unit
 ) {
@@ -606,8 +740,10 @@ fun ShopPanel(
                 kind = ShopItemKind.DECORATION,
                 coins = coins,
                 ownedItems = ownedItems,
+                equippedItems = equippedItems,
                 colors = colors,
                 onBuy = onBuy,
+                onToggleEquip = onToggleEquip,
                 onMessage = { message = it }
             )
             ShopSection(
@@ -615,8 +751,10 @@ fun ShopPanel(
                 kind = ShopItemKind.ACCESSORY,
                 coins = coins,
                 ownedItems = ownedItems,
+                equippedItems = equippedItems,
                 colors = colors,
                 onBuy = onBuy,
+                onToggleEquip = onToggleEquip,
                 onMessage = { message = it }
             )
             ShopSection(
@@ -624,8 +762,10 @@ fun ShopPanel(
                 kind = ShopItemKind.THEME,
                 coins = coins,
                 ownedItems = ownedItems,
+                equippedItems = equippedItems,
                 colors = colors,
                 onBuy = onBuy,
+                onToggleEquip = onToggleEquip,
                 onMessage = { message = it }
             )
         }
@@ -644,8 +784,10 @@ private fun ShopSection(
     kind: ShopItemKind,
     coins: Int,
     ownedItems: Set<String>,
+    equippedItems: Set<String>,
     colors: AquariumColors,
     onBuy: (ShopItem) -> PurchaseResult,
+    onToggleEquip: (ShopItem) -> Unit,
     onMessage: (String) -> Unit
 ) {
     Text(
@@ -657,13 +799,18 @@ private fun ShopSection(
     )
     shopItems.filter { it.kind == kind }.forEach { item ->
         val owned = item.id in ownedItems
+        val canEquip = kind == ShopItemKind.DECORATION || kind == ShopItemKind.ACCESSORY
+        val equipped = canEquip && item.id in equippedItems
+        val label = when {
+            !owned -> "${item.title} · ${item.price}"
+            equipped -> "${item.title} · EQUIPPED"
+            else -> "${item.title} · OWNED"
+        }
         ActionRow(
-            label = if (owned) "${item.title} · OWNED" else "${item.title} · ${item.price}",
+            label = label,
             colors = colors,
             onClick = {
-                if (owned) {
-                    onMessage("ALREADY OWNED")
-                } else {
+                if (!owned) {
                     when (onBuy(item)) {
                         PurchaseResult.BOUGHT -> onMessage("BOUGHT ${item.title}")
                         PurchaseResult.ALREADY_OWNED -> onMessage("ALREADY OWNED")
@@ -671,6 +818,14 @@ private fun ShopSection(
                             onMessage("NEED ${item.price - coins} MORE COINS")
                         PurchaseResult.FULL -> onMessage("PELLET POUCH FULL")
                     }
+                } else if (canEquip) {
+                    onToggleEquip(item)
+                    onMessage(
+                        if (equipped) "UNEQUIPPED ${item.title}"
+                        else "EQUIPPED ${item.title}"
+                    )
+                } else {
+                    onMessage("COLOR CYCLE IN SETTINGS")
                 }
             }
         )

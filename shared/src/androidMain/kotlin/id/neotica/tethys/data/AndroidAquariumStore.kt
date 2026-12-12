@@ -5,7 +5,10 @@ import android.content.Context
 class AndroidAquariumStore(context: Context) : AquariumStore {
     private val prefs = context.getSharedPreferences("tethys_aquarium", Context.MODE_PRIVATE)
 
-    override fun load(): AquariumProgress = AquariumProgress(
+    override fun load(): AquariumProgress {
+        val owned = prefs.getString(KEY_OWNED_ITEMS, "") ?: ""
+        val equipped = prefs.getString(KEY_EQUIPPED_ITEMS, null) ?: owned
+        return AquariumProgress(
         totalFishEaten = prefs.getInt(KEY_FISH, 0),
         themeIndex = prefs.getInt(KEY_THEME, 0),
         hunger = prefs.getFloat(KEY_HUNGER, 70f),
@@ -20,11 +23,13 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         duelBest = prefs.getInt(KEY_DUEL_BEST, 0),
         pearlBest = prefs.getInt(KEY_PEARL_BEST, 0),
         coins = prefs.getInt(KEY_COINS, 0),
-        ownedItems = prefs.getString(KEY_OWNED_ITEMS, "") ?: "",
+        ownedItems = owned,
+        equippedItems = equipped,
         foodStock = prefs.getString(KEY_FOOD_STOCK, null)
             ?.takeIf { it.isNotBlank() }
             ?: legacyFoodStock(prefs.getInt(KEY_FOOD_COUNT, 0))
-    )
+        )
+    }
 
     override fun save(progress: AquariumProgress) {
         prefs.edit()
@@ -43,6 +48,7 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
             .putInt(KEY_PEARL_BEST, progress.pearlBest)
             .putInt(KEY_COINS, progress.coins)
             .putString(KEY_OWNED_ITEMS, progress.ownedItems)
+            .putString(KEY_EQUIPPED_ITEMS, progress.equippedItems)
             .putString(KEY_FOOD_STOCK, progress.foodStock)
             .putInt(
                 KEY_FOOD_COUNT,
@@ -67,6 +73,7 @@ class AndroidAquariumStore(context: Context) : AquariumStore {
         const val KEY_PEARL_BEST = "pearl_best"
         const val KEY_COINS = "coins"
         const val KEY_OWNED_ITEMS = "owned_items"
+        const val KEY_EQUIPPED_ITEMS = "equipped_items"
         const val KEY_FOOD_STOCK = "food_stock"
         const val KEY_FOOD_COUNT = "food_count"
     }

@@ -15,6 +15,7 @@ import id.neotica.tethys.data.isThemeOwned
 import id.neotica.tethys.data.ownedItemsString
 import id.neotica.tethys.data.parseOwnedItems
 import id.neotica.tethys.data.shopItems
+import id.neotica.tethys.feature.lore.unlockedLoreCount
 import id.neotica.tethys.utils.nowMillis
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
@@ -87,6 +88,8 @@ class TethysViewModel(private val store: AquariumStore) {
             pearlBest = progress.pearlBest.coerceAtLeast(0),
             coins = progress.coins.coerceAtLeast(0),
             ownedItems = parseOwnedItems(progress.ownedItems),
+            equippedItems = parseOwnedItems(progress.equippedItems)
+                .intersect(parseOwnedItems(progress.ownedItems)),
             foodStock = parseFoodStock(progress.foodStock)
         )
         lastNeedsCheckMillis = nowMillis()
@@ -355,7 +358,14 @@ class TethysViewModel(private val store: AquariumStore) {
                     next
                 }
             } else {
-                steerFish(f, s.fish, food, sharkCenterX, sharkCenterY, fleeRadius)
+                steerFish(
+                    f,
+                    s.fish,
+                    food.filter { it.kind.eatenByFish },
+                    sharkCenterX,
+                    sharkCenterY,
+                    fleeRadius
+                )
             }
         }
 
@@ -364,6 +374,10 @@ class TethysViewModel(private val store: AquariumStore) {
         var foodIndex = 0
         while (foodIndex < foodAfterFish.size) {
             val item = foodAfterFish[foodIndex]
+            if (!item.kind.eatenByFish) {
+                foodIndex++
+                continue
+            }
             var eaterIndex = -1
             var bestDistance = Float.MAX_VALUE
             fishAfterFood.forEachIndexed { index, f ->
@@ -507,6 +521,7 @@ class TethysViewModel(private val store: AquariumStore) {
                     pearlBest = s.pearlBest,
                     coins = s.coins,
                     ownedItems = ownedItemsString(s.ownedItems),
+                    equippedItems = ownedItemsString(s.equippedItems),
                     foodStock = encodeFoodStock(s.foodStock)
                 )
             )
@@ -995,6 +1010,7 @@ class TethysViewModel(private val store: AquariumStore) {
                 pearlBest = s.pearlBest,
                 coins = s.coins,
                 ownedItems = ownedItemsString(s.ownedItems),
+                equippedItems = ownedItemsString(s.equippedItems),
                 foodStock = encodeFoodStock(s.foodStock)
             )
         )
@@ -1018,6 +1034,7 @@ class TethysViewModel(private val store: AquariumStore) {
             pearlBest = s.pearlBest,
             coins = s.coins,
             ownedItems = ownedItemsString(s.ownedItems),
+            equippedItems = ownedItemsString(s.equippedItems),
             foodStock = encodeFoodStock(s.foodStock)
         )
     }
@@ -1026,6 +1043,7 @@ class TethysViewModel(private val store: AquariumStore) {
         val s = _uiState.value
         val hatched = progress.bornAtMillis > 0L
         val owned = parseOwnedItems(progress.ownedItems)
+        val equipped = parseOwnedItems(progress.equippedItems).intersect(owned)
         val restoredTheme = if (isThemeOwned(progress.themeIndex, owned)) {
             progress.themeIndex
         } else {
@@ -1054,6 +1072,7 @@ class TethysViewModel(private val store: AquariumStore) {
             pearlBest = progress.pearlBest.coerceAtLeast(0),
             coins = progress.coins.coerceAtLeast(0),
             ownedItems = owned,
+            equippedItems = equipped,
             foodStock = parseFoodStock(progress.foodStock)
         )
         _uiState.value = updated
@@ -1198,13 +1217,30 @@ class TethysViewModel(private val store: AquariumStore) {
         val s = _uiState.value
         if (item.id in s.ownedItems) return PurchaseResult.ALREADY_OWNED
         if (s.coins < item.price) return PurchaseResult.NOT_ENOUGH_COINS
+        val updateEquipped = item.kind == ShopItemKind.DECORATION ||
+            item.kind == ShopItemKind.ACCESSORY
         val updated = s.copy(
             coins = s.coins - item.price,
-            ownedItems = s.ownedItems + item.id
+            ownedItems = s.ownedItems + item.id,
+            equippedItems = if (updateEquipped) s.equippedItems + item.id else s.equippedItems
         )
         _uiState.value = updated
         persist(updated)
         return PurchaseResult.BOUGHT
+    }
+
+    fun toggleEquip(item: ShopItem) {
+        val s = _uiState.value
+        if (item.kind == ShopItemKind.THEME) return
+        if (item.id !in s.ownedItems) return
+        val equipped = if (item.id in s.equippedItems) {
+            s.equippedItems - item.id
+        } else {
+            s.equippedItems + item.id
+        }
+        val updated = s.copy(equippedItems = equipped, hasInteracted = true)
+        _uiState.value = updated
+        persist(updated)
     }
 
     fun buyFood(kind: FoodKind): PurchaseResult {

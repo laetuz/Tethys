@@ -57,6 +57,7 @@ data class TethysUiState(
     val pearlBest: Int = 0,
     val coins: Int = 0,
     val ownedItems: Set<String> = emptySet(),
+    val equippedItems: Set<String> = emptySet(),
     val foodStock: Map<FoodKind, Int> = emptyMap(),
     val angerTimer: Int = 0
 ) {

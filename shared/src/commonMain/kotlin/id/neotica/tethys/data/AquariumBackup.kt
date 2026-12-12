@@ -21,6 +21,7 @@ fun encodeAquariumProgress(progress: AquariumProgress): String = buildString {
     append(";pb=").append(progress.pearlBest)
     append(";c=").append(progress.coins)
     append(";ow=").append(progress.ownedItems)
+    append(";eq=").append(progress.equippedItems)
     append(";fs=").append(progress.foodStock)
     append(";fd=").append(parseFoodStock(progress.foodStock)[FoodKind.PELLETS] ?: 0)
 }
@@ -50,6 +51,7 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
     val pearlBest = (fields["pb"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val coins = (fields["c"]?.toIntOrNull() ?: 0).coerceAtLeast(0)
     val ownedItems = fields["ow"] ?: ""
+    val equippedItems = if (fields.containsKey("eq")) fields["eq"] ?: "" else ownedItems
     val stockField = fields["fs"]
     val legacyPellets = (fields["fd"]?.toIntOrNull() ?: 0).coerceIn(0, MAX_FOOD_STOCK)
     val foodStock = encodeFoodStock(
@@ -80,6 +82,7 @@ fun decodeAquariumProgress(code: String): AquariumProgress? {
         pearlBest = pearlBest,
         coins = coins,
         ownedItems = ownedItems,
+        equippedItems = equippedItems,
         foodStock = foodStock
     )
 }

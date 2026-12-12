@@ -74,6 +74,7 @@ private fun previewProgress(
     pearlBest = pearl,
     coins = coins,
     ownedItems = owned,
+    equippedItems = owned,
     foodStock = foodStock
 )
 
@@ -197,6 +198,7 @@ private fun ShopPanelPreview() {
         ShopPanel(
             coins = 13,
             ownedItems = setOf("shell", "crown", "theme_ice"),
+            equippedItems = setOf("shell", "crown"),
             foodStock = mapOf(
                 FoodKind.PELLETS to 12,
                 FoodKind.FLAKES to 5,
@@ -204,6 +206,7 @@ private fun ShopPanelPreview() {
             ),
             colors = aquariumColors(0),
             onBuy = { PurchaseResult.NOT_ENOUGH_COINS },
+            onToggleEquip = {},
             onBuyFood = { PurchaseResult.BOUGHT },
             onClose = {}
         )

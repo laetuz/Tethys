@@ -1,4 +1,4 @@
-package id.neotica.tethys.feature.tethys
+package id.neotica.tethys.feature.lore
 
 data class LoreEntry(
     val id: Int,
