@@ -25,7 +25,7 @@ fun speciesProfile(species: FishSpecies): SpeciesProfile = when (species) {
         fleeAccel = 0.12f,
         seekRadius = 180f,
         eatRadius = 16f,
-        schooling = 1.0f
+        schooling = 0.35f
     )
     FishSpecies.TUNA -> SpeciesProfile(
         fontSizeSp = 8f,
@@ -34,7 +34,7 @@ fun speciesProfile(species: FishSpecies): SpeciesProfile = when (species) {
         fleeAccel = 0.08f,
         seekRadius = 300f,
         eatRadius = 26f,
-        schooling = 0.08f
+        schooling = 0f
     )
     FishSpecies.PUFFER -> SpeciesProfile(
         fontSizeSp = 9f,
@@ -43,7 +43,7 @@ fun speciesProfile(species: FishSpecies): SpeciesProfile = when (species) {
         fleeAccel = 0.05f,
         seekRadius = 160f,
         eatRadius = 22f,
-        schooling = 0.2f
+        schooling = 0f
     )
     FishSpecies.ANGLER -> SpeciesProfile(
         fontSizeSp = 10f,

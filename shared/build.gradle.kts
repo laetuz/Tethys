@@ -27,6 +27,13 @@ kotlin {
             implementation(libs.koin.core)
             implementation(libs.koin.compose)
         }
+        val desktopTest by getting {
+            dependencies {
+                implementation(kotlin("test"))
+                implementation(compose.ui)
+                implementation(libs.koin.core)
+            }
+        }
     }
 }
 

@@ -78,7 +78,9 @@ data class FishState(
     val puffedTimer: Int = 0,
     val eatingTimer: Int = 0,
     val wanderTimer: Int = 0,
-    val huntCooldown: Int = 0
+    val huntCooldown: Int = 0,
+    val roamX: Float = 0f,
+    val roamY: Float = 0f
 )
 
 data class FoodState(

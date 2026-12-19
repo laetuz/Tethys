@@ -57,14 +57,22 @@ object TethysConfig {
     const val FISH_SEEK_ACCEL = 0.035f
     const val EATING_FRAMES = 25
 
-    const val WANDER_INTERVAL_MIN = 60
-    const val WANDER_INTERVAL_MAX = 180
-    const val WANDER_ACCEL = 0.012f
+    const val WANDER_INTERVAL_MIN = 90
+    const val WANDER_INTERVAL_MAX = 240
+    const val WANDER_ACCEL = 0.022f
+    const val FISH_ROAM_MARGIN = 70f
+    const val FISH_ROAM_ARRIVE_RADIUS = 60f
+    const val FISH_VELOCITY_DAMPING = 0.985f
+    const val FISH_EDGE_MARGIN = 70f
+    const val FISH_EDGE_ACCEL = 0.045f
+    const val FOOD_SEEKERS_PER_FOOD = 2
 
     const val SCHOOL_RADIUS = 90f
-    const val SCHOOL_SEPARATION = 0.06f
-    const val SCHOOL_COHESION = 0.008f
-    const val SCHOOL_ALIGNMENT = 0.02f
+    const val SCHOOL_SEPARATION = 0.10f
+    const val SCHOOL_SEPARATION_PADDING = 10f
+    const val SCHOOL_COHESION = 0.0018f
+    const val SCHOOL_ALIGNMENT = 0.012f
+    const val SCHOOL_MAX_COHESION = 0.03f
 
     const val ANGLER_HUNT_RADIUS = 260f
     const val ANGLER_HUNT_ACCEL = 0.03f

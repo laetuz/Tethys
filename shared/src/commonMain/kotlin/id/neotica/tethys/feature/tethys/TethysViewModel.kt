@@ -200,7 +200,7 @@ class TethysViewModel(private val store: AquariumStore) {
 
         val tw = s.textSize.width.toFloat()
         val th = s.textSize.height.toFloat()
-        val fleeRadius = maxOf(TethysConfig.FLEE_RADIUS, tw * 0.6f)
+        val fleeRadius = maxOf(TethysConfig.FLEE_RADIUS, tw * 0.35f).coerceAtMost(220f)
 
         val now = nowMillis()
         val elapsedMs = (now - lastNeedsCheckMillis)
@@ -569,6 +569,8 @@ class TethysViewModel(private val store: AquariumStore) {
         var puffedTimer = f.puffedTimer
         var eatingTimer = (f.eatingTimer - 1).coerceAtLeast(0)
         var wanderTimer = f.wanderTimer - 1
+        var roamX = f.roamX
+        var roamY = f.roamY
 
         val sharkDx = cx - sharkCenterX
         val sharkDy = cy - sharkCenterY
@@ -582,15 +584,31 @@ class TethysViewModel(private val store: AquariumStore) {
             }
         }
 
+        val fleeing = sharkDist < fleeRadius && sharkDist > 0.001f
         if (eatingTimer <= 0) {
-            val foodTarget = food.minByOrNull { d2(cx, cy, it.x, it.y) }
-            if (foodTarget != null) {
-                val foodDx = foodTarget.x - cx
-                val foodDy = foodTarget.y - cy
-                val foodDist = hypot(foodDx, foodDy)
-                if (foodDist < profile.seekRadius && foodDist > 0.001f) {
-                    fvx += foodDx / foodDist * TethysConfig.FISH_SEEK_ACCEL
-                    fvy += foodDy / foodDist * TethysConfig.FISH_SEEK_ACCEL
+            if (!fleeing) {
+                val foodTarget = food.minByOrNull { d2(cx, cy, it.x, it.y) }
+                if (foodTarget != null) {
+                    val foodDx = foodTarget.x - cx
+                    val foodDy = foodTarget.y - cy
+                    val foodDist = hypot(foodDx, foodDy)
+                    if (foodDist < profile.seekRadius && foodDist > 0.001f) {
+                        val myFoodD2 = d2(cx, cy, foodTarget.x, foodTarget.y)
+                        val closerCount = allFish.count { other ->
+                            if (other === f || !other.alive || other.eatingTimer > 0) {
+                                false
+                            } else {
+                                val (ofw, ofh) = sizeOf(other.species)
+                                val ocx = other.x + ofw / 2f
+                                val ocy = other.y + ofh / 2f
+                                d2(ocx, ocy, foodTarget.x, foodTarget.y) < myFoodD2
+                            }
+                        }
+                        if (closerCount < TethysConfig.FOOD_SEEKERS_PER_FOOD) {
+                            fvx += foodDx / foodDist * TethysConfig.FISH_SEEK_ACCEL
+                            fvy += foodDy / foodDist * TethysConfig.FISH_SEEK_ACCEL
+                        }
+                    }
                 }
             }
         } else {
@@ -599,7 +617,7 @@ class TethysViewModel(private val store: AquariumStore) {
         }
 
         val huntCooldown = (f.huntCooldown - 1).coerceAtLeast(0)
-        if (f.species == FishSpecies.ANGLER && huntCooldown == 0 && eatingTimer <= 0) {
+        if (f.species == FishSpecies.ANGLER && huntCooldown == 0 && eatingTimer <= 0 && !fleeing) {
             val prey = allFish
                 .filter { it.alive && it.species == FishSpecies.MINNOW }
                 .minByOrNull { other ->
@@ -626,44 +644,93 @@ class TethysViewModel(private val store: AquariumStore) {
         var cohesionY = 0f
         var alignmentX = 0f
         var alignmentY = 0f
-        var neighbors = 0
+        var schoolNeighbors = 0
         for (other in allFish) {
             if (other === f || !other.alive) continue
             val (ofw, ofh) = sizeOf(other.species)
             val ox = other.x + ofw / 2f
             val oy = other.y + ofh / 2f
-            val dist = hypot(cx - ox, cy - oy)
-            if (dist < TethysConfig.SCHOOL_RADIUS && dist > 0.001f) {
-                neighbors++
+            val dx = cx - ox
+            val dy = cy - oy
+            val dist = hypot(dx, dy)
+            val sepRadius = (fw + ofw) * 0.5f +
+                TethysConfig.SCHOOL_SEPARATION_PADDING
+            if (dist < sepRadius) {
+                if (dist > 0.001f) {
+                    val falloff = 1f - dist / sepRadius
+                    separationX += dx / dist * falloff
+                    separationY += dy / dist * falloff
+                } else {
+                    val angle = Random.nextFloat() * 6.2832f
+                    separationX += cos(angle)
+                    separationY += sin(angle)
+                }
+            }
+            if (profile.schooling > 0f && other.species == f.species &&
+                dist < TethysConfig.SCHOOL_RADIUS && dist > 0.001f
+            ) {
+                schoolNeighbors++
                 cohesionX += ox
                 cohesionY += oy
                 alignmentX += other.velocityX
                 alignmentY += other.velocityY
-                if (dist < TethysConfig.SCHOOL_RADIUS * 0.4f) {
-                    separationX += (cx - ox) / dist
-                    separationY += (cy - oy) / dist
-                }
             }
         }
-        if (neighbors > 0) {
-            cohesionX = cohesionX / neighbors - cx
-            cohesionY = cohesionY / neighbors - cy
-            val weight = profile.schooling
-            fvx += (cohesionX * TethysConfig.SCHOOL_COHESION +
-                separationX * TethysConfig.SCHOOL_SEPARATION +
-                (alignmentX / neighbors) * TethysConfig.SCHOOL_ALIGNMENT) * weight
-            fvy += (cohesionY * TethysConfig.SCHOOL_COHESION +
-                separationY * TethysConfig.SCHOOL_SEPARATION +
-                (alignmentY / neighbors) * TethysConfig.SCHOOL_ALIGNMENT) * weight
+        if (separationX != 0f || separationY != 0f) {
+            fvx += separationX * TethysConfig.SCHOOL_SEPARATION
+            fvy += separationY * TethysConfig.SCHOOL_SEPARATION
+        }
+        if (profile.schooling > 0f && schoolNeighbors > 0) {
+            val cohDx = cohesionX / schoolNeighbors - cx
+            val cohDy = cohesionY / schoolNeighbors - cy
+            val cohDist = hypot(cohDx, cohDy)
+            if (cohDist > 0.001f) {
+                val cohAccel = (cohDist * TethysConfig.SCHOOL_COHESION *
+                    profile.schooling).coerceAtMost(TethysConfig.SCHOOL_MAX_COHESION)
+                fvx += cohDx / cohDist * cohAccel
+                fvy += cohDy / cohDist * cohAccel
+            }
+            val alignWeight = TethysConfig.SCHOOL_ALIGNMENT * profile.schooling
+            fvx += (alignmentX / schoolNeighbors) * alignWeight
+            fvy += (alignmentY / schoolNeighbors) * alignWeight
         }
 
-        if (wanderTimer <= 0) {
-            val angle = Random.nextFloat() * 6.2832f
-            val strength = TethysConfig.WANDER_ACCEL * (profile.speedMax + 0.3f)
-            fvx += cos(angle) * strength
-            fvy += sin(angle) * strength
-            wanderTimer = Random.nextInt(TethysConfig.WANDER_INTERVAL_MIN, TethysConfig.WANDER_INTERVAL_MAX)
+        if (eatingTimer <= 0) {
+            val roamDx = roamX - cx
+            val roamDy = roamY - cy
+            val roamDist = hypot(roamDx, roamDy)
+            if (wanderTimer <= 0 || roamDist < TethysConfig.FISH_ROAM_ARRIVE_RADIUS) {
+                val target = randomRoamTarget()
+                roamX = target.first
+                roamY = target.second
+                wanderTimer = Random.nextInt(
+                    TethysConfig.WANDER_INTERVAL_MIN,
+                    TethysConfig.WANDER_INTERVAL_MAX
+                )
+            } else if (roamDist > 0.001f) {
+                fvx += roamDx / roamDist * TethysConfig.WANDER_ACCEL
+                fvy += roamDy / roamDist * TethysConfig.WANDER_ACCEL
+            }
         }
+
+        val edgeMargin = TethysConfig.FISH_EDGE_MARGIN
+        if (cx < edgeMargin) {
+            fvx += (1f - cx / edgeMargin).coerceIn(0f, 1f) *
+                TethysConfig.FISH_EDGE_ACCEL
+        } else if (cx > maxWidthPx - edgeMargin) {
+            fvx -= (1f - (maxWidthPx - cx) / edgeMargin).coerceIn(0f, 1f) *
+                TethysConfig.FISH_EDGE_ACCEL
+        }
+        if (cy < edgeMargin) {
+            fvy += (1f - cy / edgeMargin).coerceIn(0f, 1f) *
+                TethysConfig.FISH_EDGE_ACCEL
+        } else if (cy > maxHeightPx - edgeMargin) {
+            fvy -= (1f - (maxHeightPx - cy) / edgeMargin).coerceIn(0f, 1f) *
+                TethysConfig.FISH_EDGE_ACCEL
+        }
+
+        fvx *= TethysConfig.FISH_VELOCITY_DAMPING
+        fvy *= TethysConfig.FISH_VELOCITY_DAMPING
 
         val speed = hypot(fvx, fvy)
         val maxSpeed = if (f.panicTimer > 0) {
@@ -676,10 +743,14 @@ class TethysViewModel(private val store: AquariumStore) {
             fvy = fvy / speed * maxSpeed
         }
 
-        var fx = f.x + fvx
-        var fy = f.y + fvy
-        if (fx + fw > maxWidthPx || fx < 0f) fvx = -fvx
-        if (fy + fh > maxHeightPx || fy < 0f) fvy = -fvy
+        val maxFx = (maxWidthPx - fw).coerceAtLeast(0f)
+        val maxFy = (maxHeightPx - fh).coerceAtLeast(0f)
+        val fx = (f.x + fvx).coerceIn(0f, maxFx)
+        val fy = (f.y + fvy).coerceIn(0f, maxFy)
+        if (fx <= 0f && fvx < 0f) fvx = -fvx
+        if (fx >= maxFx && fvx > 0f) fvx = -fvx
+        if (fy <= 0f && fvy < 0f) fvy = -fvy
+        if (fy >= maxFy && fvy > 0f) fvy = -fvy
 
         return f.copy(
             x = fx,
@@ -690,7 +761,9 @@ class TethysViewModel(private val store: AquariumStore) {
             puffedTimer = (puffedTimer - 1).coerceAtLeast(0),
             eatingTimer = eatingTimer,
             wanderTimer = wanderTimer,
-            huntCooldown = huntCooldown
+            huntCooldown = huntCooldown,
+            roamX = roamX,
+            roamY = roamY
         )
     }
 
@@ -1279,6 +1352,7 @@ class TethysViewModel(private val store: AquariumStore) {
         val profile = speciesProfile(species)
         val speed = profile.speedMin + Random.nextFloat() * (profile.speedMax - profile.speedMin)
         val direction = if (Random.nextBoolean()) -1f else 1f
+        val target = randomRoamTarget()
         return FishState(
             species = species,
             x = x,
@@ -1289,8 +1363,19 @@ class TethysViewModel(private val store: AquariumStore) {
             wanderTimer = Random.nextInt(
                 TethysConfig.WANDER_INTERVAL_MIN,
                 TethysConfig.WANDER_INTERVAL_MAX
-            )
+            ),
+            roamX = target.first,
+            roamY = target.second
         )
+    }
+
+    private fun randomRoamTarget(): Pair<Float, Float> {
+        val margin = TethysConfig.FISH_ROAM_MARGIN
+        val maxX = (maxWidthPx - margin).coerceAtLeast(margin)
+        val maxY = (maxHeightPx - margin).coerceAtLeast(margin)
+        val targetX = margin + Random.nextFloat() * (maxX - margin)
+        val targetY = margin + Random.nextFloat() * (maxY - margin)
+        return targetX to targetY
     }
 
     private fun sizeOf(species: FishSpecies): Pair<Float, Float> =

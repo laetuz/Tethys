@@ -36,6 +36,11 @@ The project is split into four modules:
 
 ## 3. Developer Commands & Verification Steps
 
+*   **Fish Spread Test (headless JVM, no emulator):**
+    ```bash
+    ./gradlew :shared:desktopTest
+    ```
+    Runs `FishSpreadTest` (3000 idle ticks) asserting no all-fish cluster and tank coverage. Also use for future fish tuning.
 *   **Clean Cache:** Clean Gradle configurations and build directories before verifying major structural changes:
     ```bash
     rm -rf build .gradle composeApp/build composeApp/.gradle shared/build shared/.gradle watchFaceApp/build watchFaceApp/.gradle
@@ -105,7 +110,7 @@ The project is split into four modules:
 
 *   **State** (`TethysUiState`): shark/fish plus `food`, `ripples`, `bubbles`, `plants`, `foodStock` (per-type food inventory), `themeIndex`, `totalFishEaten`, `isDragging`, `hasInteracted`. Each `FishState` carries a `FishSpecies` plus panic/puff/eating/wander timers. Tuning constants live in `TethysConfig`; per-species numbers in `FishSpecies.kt` (`speciesProfile`).
 *   **Species:** `MINNOW` (fast, tight schools, 9sp), `TUNA` (fast, effectively solo, 8sp), `PUFFER` (slow, inflates when scared, 9sp), `ANGLER` (slow, solitary, blinking lure, hunts minnows, 10sp). Spawn slots in `fishSpawnSlots` (6/3/2/1). Angler predation removes minnows and triggers a digest cooldown but **does not** increment the player's count. Braille art per species (left-facing) in `ui/screen/characters/FishArt.kt`; right-facing derived with `String.mirror()`. Art strings use the same Braille Patterns grid as the shark.
-*   **Simulation** (`TethysViewModel.tick()`): shark chases the nearest food when present; without food or starving prey it steers toward a recent glass-tap point (`curiosityTimer`) or wanders/bobs; fish wander via periodic random heading nudges, flee within a shark-scaled radius, seek nearby food (scaled per species), school with a per-species weight (separation/cohesion/alignment), and can **eat food themselves** (removing it and pausing briefly to nibble). Puffers set `puffedTimer` when near the shark or tapped. Food expires; bubbles spawn/rise.
+*   **Simulation** (`TethysViewModel.tick()`): shark chases the nearest food when present; without food or starving prey it steers toward a recent glass-tap point (`curiosityTimer`) or wanders/bobs. Fish wander toward random interior **roam targets** re-picked on arrival/timeout (`roamX/roamY`, 90–240 frames), with velocity damping and soft edge avoidance. **Loose minnow schooling** uses same-species cohesion/alignment only (`schooling = 0.35`, cohesion capped); tuna/puffer/angler are fully independent (`schooling = 0`). **All fish** apply personal-space separation (`(fw+ofw)/2 + 10px`, distance-weighted, random push when coincident) so they cannot stack. Fish flee near the shark (`fleeRadius = max(140, sharkWidth×0.35).coerceAtMost(220)`), skip food/hunting while fleeing, and only the nearest `FOOD_SEEKERS_PER_FOOD = 2` fish seek each food; fish still eat pellets/flakes/krill but ignore shark-only fish foods. Puffers set `puffedTimer` when near the shark or tapped. Food expires; bubbles spawn/rise.
 *   **Collision sizes:** fish art is measured once in `TethysScreen` via `TextMeasurer` per species (normal + inflated variants) and pushed to the ViewModel with `setSpeciesSizes`; hitboxes and edge bouncing use those measured sizes (no hardcoded fish width/height).
 *   **Input** (unified in `TethysScreen`, not on `Shark`):
     *   One `awaitEachGesture` detector lives on the full-screen clipped reef layer inside `BoxWithConstraints`; bar buttons/menu/panels consume their own taps first. The menu scrim was removed: a tank tap closes an open menu and still acts.
@@ -149,7 +154,7 @@ The project is split into four modules:
 *   **Ambient Mode:** Duplicate layers with `alpha="0"` + `<Variant mode="AMBIENT" target="alpha" value="255">` (green layers hide in ambient, white layers show). Millisecond expressions stop updating in ambient, freezing the frame.
 *   **ASCII Art Rendering:** `SHARK_NORMAL`..`SHARK_NORMAL4` and the `DirtSurface.kt` braille patterns are rendered to PNG by `tools/render_shark_frames.py` using DejaVu Sans (the mono DejaVu variant lacks Braille Patterns; regular DejaVu Sans has them at uniform 1500-unit advance). Ordinary spaces are normalized to U+2800 so the braille grid aligns.
 *   **Preview:** `res/xml/watch_face_info.xml` references `@drawable/preview` (450×450 PNG mock with time, shark, bubbles, stats, and dirt rendered by the same script).
-*   **Release line:** `1.1.0` is the current stable release; the current beta line is `1.2.0-beta.x` (local `versionCode = 17`, watch face Play release is 8). Use distinct local codes per form factor before uploading the phone app to the `id.neotica.tethys` Play listing. Local `versionCode` must stay above Play-burned codes (3, 4, and 8 for the watch face).
+*   **Release line:** `1.1.0` is the current stable release; the current beta line is `1.2.0-beta.x` (local `versionCode = 18`, watch face Play release is 8). Use distinct local codes per form factor before uploading the phone app to the `id.neotica.tethys` Play listing. Local `versionCode` must stay above Play-burned codes (3, 4, and 8 for the watch face).
 
 ---
 
