@@ -178,15 +178,11 @@ private fun MinigamesPanelPreview() {
         MiniGamesPanel(
             reefBest = 7,
             bubbleBest = 5,
-            serpentBest = 6,
-            duelBest = 24,
             pearlBest = 12,
             coins = 13,
             colors = aquariumColors(0),
             onPlayReefRun = {},
             onPlayBubblePopper = {},
-            onPlayTidalSerpent = {},
-            onPlayDeepDuel = {},
             onPlayPearlDive = {},
             onClose = {}
         )

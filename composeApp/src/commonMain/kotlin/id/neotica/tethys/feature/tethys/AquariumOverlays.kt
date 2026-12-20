@@ -602,15 +602,11 @@ private fun CharacterArchive(colors: AquariumColors) {
 fun MiniGamesPanel(
     reefBest: Int,
     bubbleBest: Int,
-    serpentBest: Int,
-    duelBest: Int,
     pearlBest: Int,
     coins: Int,
     colors: AquariumColors,
     onPlayReefRun: () -> Unit,
     onPlayBubblePopper: () -> Unit,
-    onPlayTidalSerpent: () -> Unit,
-    onPlayDeepDuel: () -> Unit,
     onPlayPearlDive: () -> Unit,
     onClose: () -> Unit
 ) {
@@ -640,20 +636,6 @@ fun MiniGamesPanel(
                 bestText = "BEST $bubbleBest",
                 colors = colors,
                 onClick = onPlayBubblePopper
-            )
-            GameInfo(
-                title = "TIDAL SERPENT",
-                description = "Swipe to eat and grow without biting yourself.",
-                bestText = "BEST $serpentBest",
-                colors = colors,
-                onClick = onPlayTidalSerpent
-            )
-            GameInfo(
-                title = "DEEP DUEL",
-                description = "Survive the waves, then bite the Angler Queen.",
-                bestText = "BEST ${duelBest}s",
-                colors = colors,
-                onClick = onPlayDeepDuel
             )
             GameInfo(
                 title = "PEARL DIVE",

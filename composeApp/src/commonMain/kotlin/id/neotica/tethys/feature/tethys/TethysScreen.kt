@@ -600,8 +600,6 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 AquariumPanel.MINIGAMES -> MiniGamesPanel(
                     reefBest = state.reefBest,
                     bubbleBest = state.bubbleBest,
-                    serpentBest = state.serpentBest,
-                    duelBest = state.duelBest,
                     pearlBest = state.pearlBest,
                     coins = state.coins,
                     colors = colors,
@@ -612,14 +610,6 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     onPlayBubblePopper = {
                         activePanel = null
                         activeGame = MiniGame.BUBBLE_POPPER
-                    },
-                    onPlayTidalSerpent = {
-                        activePanel = null
-                        activeGame = MiniGame.TIDAL_SERPENT
-                    },
-                    onPlayDeepDuel = {
-                        activePanel = null
-                        activeGame = MiniGame.DEEP_DUEL
                     },
                     onPlayPearlDive = {
                         activePanel = null

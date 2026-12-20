@@ -72,6 +72,10 @@ private data class PopperState(
 )
 
 private const val POPPER_SECONDS = 45f
+private const val LURE_RADIUS = 36f
+private const val SMALL_RADIUS = 34f
+private const val MEDIUM_RADIUS = 40f
+private const val LARGE_RADIUS = 52f
 
 @Composable
 fun BubblePopperGame(
@@ -365,11 +369,11 @@ private fun advancePopper(
         spawnAccum -= interval
         val lure = Random.nextFloat() < 0.12f
         val sizeRoll = Random.nextFloat()
-        val radius = when {
-            lure -> 36f
-            sizeRoll < 0.5f -> 28f
-            sizeRoll < 0.85f -> 40f
-            else -> 52f
+        val (radius, points) = when {
+            lure -> LURE_RADIUS to 0
+            sizeRoll < 0.5f -> SMALL_RADIUS to 1
+            sizeRoll < 0.85f -> MEDIUM_RADIUS to 2
+            else -> LARGE_RADIUS to 3
         }
         bubbles = bubbles + PopperBubble(
             x = radius + Random.nextFloat() * (widthPx - radius * 2f),
@@ -379,12 +383,7 @@ private fun advancePopper(
                 if (lure) 1.2f else 1f,
             drift = widthPx * 0.01f,
             phase = Random.nextFloat() * 6.2832f,
-            points = when {
-                lure -> 0
-                radius > 46f -> 3
-                radius > 34f -> 2
-                else -> 1
-            },
+            points = points,
             lure = lure
         )
     }
