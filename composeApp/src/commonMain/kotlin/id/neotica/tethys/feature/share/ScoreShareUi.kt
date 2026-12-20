@@ -40,6 +40,16 @@ import id.neotica.tethys.ui.screen.characters.SHARK_NORMAL
 import id.neotica.tethys.ui.theme.AquariumColors
 import kotlinx.coroutines.launch
 
+private val PLAY_STORE_MARK = """
+    ███
+    █████
+    ███████
+    █████████
+    ███████
+    █████
+    ███
+""".trimIndent()
+
 @Composable
 fun ScoreShareCard(
     summary: ScoreShare,
@@ -141,12 +151,43 @@ fun ScoreShareCard(
             }
         }
         Spacer(modifier = Modifier.weight(1f))
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.Center
+        ) {
+            Text(
+                text = PLAY_STORE_MARK,
+                color = colors.food,
+                fontFamily = FontFamily.Monospace,
+                fontSize = 4.sp,
+                lineHeight = 4.sp
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Column(horizontalAlignment = Alignment.Start) {
+                Text(
+                    text = "GET IT ON",
+                    color = colors.shark.copy(alpha = 0.55f),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 7.sp,
+                    lineHeight = 8.sp,
+                    letterSpacing = 1.sp
+                )
+                Text(
+                    text = "Google Play",
+                    color = colors.shark.copy(alpha = 0.85f),
+                    fontFamily = FontFamily.Monospace,
+                    fontSize = 11.sp,
+                    lineHeight = 12.sp
+                )
+            }
+        }
+        Spacer(modifier = Modifier.height(4.dp))
         Text(
-            text = "ASCII SHARK AQUARIUM",
-            color = colors.shark.copy(alpha = 0.45f),
+            text = "Shared from Tethys",
+            color = colors.shark.copy(alpha = 0.55f),
             fontFamily = FontFamily.Monospace,
-            fontSize = 8.sp,
-            letterSpacing = 1.5.sp
+            fontSize = 9.sp,
+            letterSpacing = 0.5.sp
         )
     }
 }
