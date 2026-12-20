@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
-# Capture the README phone screenshots from a 1080x2400 Android emulator.
+# Capture phone screenshots from a 1080x2400 Android emulator (legacy device flow).
+# Most README/gallery captures are rendered by ScreenshotRenderTest instead.
 #
 # Requirements:
 #   - adb on PATH (or ADB=/path/to/adb)

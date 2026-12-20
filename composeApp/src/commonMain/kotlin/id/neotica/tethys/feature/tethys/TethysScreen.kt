@@ -700,8 +700,6 @@ private fun profileShare(state: TethysUiState): ScoreShare = ScoreShare(
     stats = listOf(
         "REEF RUN" to state.reefBest.toString(),
         "BUBBLE POPPER" to state.bubbleBest.toString(),
-        "TIDAL SERPENT" to state.serpentBest.toString(),
-        "DEEP DUEL" to if (state.duelBest > 0) "${state.duelBest}s" else "—",
         "PEARL DIVE" to state.pearlBest.toString()
     )
 )

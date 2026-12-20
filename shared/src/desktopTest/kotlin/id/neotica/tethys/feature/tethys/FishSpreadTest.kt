@@ -4,6 +4,7 @@ import androidx.compose.ui.unit.IntSize
 import id.neotica.tethys.data.AquariumProgress
 import id.neotica.tethys.data.AquariumStore
 import kotlin.math.hypot
+import kotlin.random.Random
 import kotlin.test.Test
 import kotlin.test.assertTrue
 
@@ -29,7 +30,7 @@ class FishSpreadTest {
                 savedAtMillis = System.currentTimeMillis()
             )
         )
-        val vm = TethysViewModel(store)
+        val vm = TethysViewModel(store, Random(1))
         vm.setSpeciesSizes(sizes)
         vm.updateTextSize(IntSize(459, 144))
         vm.setBounds(1080f, 2200f, 283.5f)

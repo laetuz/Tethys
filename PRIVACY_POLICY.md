@@ -1,43 +1,61 @@
 # Privacy Policy
 
-**Last updated:** June 14, 2026
+**Last updated:** December 20, 2026
 
-This privacy policy describes how Tethys ("we", "our", or "us") handles your information when you use our mobile application.
+This privacy policy describes how Tethys ("we", "our", or "us") handles your information when you use the Tethys mobile app, desktop app, live wallpaper, and Wear OS watch face (the "App").
 
 ## 1. Information We Collect
 
-**We do not collect any personal information.**
+**We do not collect, sell, or share personal information.**
 
 The App does not:
 
 - Collect, store, or transmit your name, email address, phone number, or any other personal identifiers.
-- Access your location, contacts, calendar, photos, or files.
-- Use cameras, microphones, or any device sensors beyond what is required to render the watch face and display the current time.
-- Request network permissions or internet access.
+- Require an account, sign-in, or network connection.
+- Request internet access or network permissions.
+- Access your location, contacts, calendar, camera, microphone, or files automatically.
 - Use analytics services, crash reporting tools, or third-party SDKs that collect data.
 - Include advertisements or tracking of any kind.
 
-## 2. How We Use Information
+The App does not operate any servers and does not transmit gameplay data to us.
 
-Since we collect no information, no information is used, processed, or shared.
+## 2. Data Stored on Your Device
 
-## 3. Third-Party Services
+Your aquarium progress — fish eaten, theme, needs, lore, game bests, coins, food stock, owned items, equipped items, and shark birth time — is stored locally on your device (Android SharedPreferences, or `~/.tethys/aquarium.properties` on desktop). It is not sent to us. On Android, your device's own system backup settings may include app data; that backup is controlled by you and your device platform.
 
-The App does not integrate with any third-party services, analytics frameworks, or advertising networks. No data is sent to external servers.
+The Wear OS watch face reads system-provided time, battery percentage, and step count to display them. It does not store or share them. The live wallpaper reads the local aquarium save in read-only mode and never writes or transmits progress.
 
-## 4. Data Retention & Deletion
+## 3. Files, Clipboard, and Backups
 
-As no personal data is collected, there is nothing to retain or delete.
+The App does not browse or read your files on its own. Some features use your device only when you choose them:
 
-## 5. Children's Privacy
+- **Backup code:** Copying or pasting a Tethys backup code uses the system clipboard.
+- **File backup:** Exporting or importing a backup opens Android's system file picker, and the App writes or reads only the file you select. Backup files remain under your control.
+- **Local cache:** The App stores generated share images and other temporary app data in its private cache. You can remove them by clearing the App's cache or uninstalling the App.
+
+## 4. Sharing Scores
+
+When you tap **SHARE** or **STORY**, Tethys renders a PNG image of your score card in its private cache (`share/tethys-score.png`) and hands the image and caption to the app you choose through Android's share sheet or Instagram. We do not receive, store, or transmit what you share, and we do not use sharing for advertising or tracking.
+
+The app you choose receives the content you selected and handles it under its own privacy policy. Tethys temporarily grants that app read access to the generated image; this access is limited to sharing that file. The image is not uploaded by Tethys.
+
+## 5. Third-Party Services
+
+The App does not include third-party analytics, advertising networks, tracking SDKs, or crash reporting services. The only third-party involvement is the app you deliberately choose when exporting a backup file or sharing a score card through your device's system share flow.
+
+## 6. Data Retention & Deletion
+
+We do not hold any of your data. Local progress stays on your device until you uninstall the App, clear its data, or replace it through a backup import. Generated share images remain in the App's cache until cleared or overwritten. Backup files and shared content are retained by you or the app you shared them with.
+
+## 7. Children's Privacy
 
 The App does not collect any information from anyone, including children under the age of 13. We do not knowingly collect personal data from children.
 
-## 6. Changes to This Privacy Policy
+## 8. Changes to This Privacy Policy
 
 We may update this privacy policy from time to time. Changes will be posted here with an updated effective date.
 
-## 7. Contact Us
+## 9. Contact Us
 
 If you have any questions about this privacy policy, please contact us at:
 

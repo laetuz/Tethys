@@ -25,7 +25,10 @@ import kotlin.math.hypot
 import kotlin.math.sin
 import kotlin.random.Random
 
-class TethysViewModel(private val store: AquariumStore) {
+class TethysViewModel(
+    private val store: AquariumStore,
+    private val random: Random = Random.Default
+) {
     private val _uiState = MutableStateFlow(TethysUiState())
     val uiState: StateFlow<TethysUiState> = _uiState.asStateFlow()
 
@@ -109,10 +112,10 @@ class TethysViewModel(private val store: AquariumStore) {
                 plants = List(plantCount) { i ->
                     PlantState(
                         x = maxWidthPx * (i + 0.5f) / plantCount +
-                            (Random.nextFloat() - 0.5f) * 24f,
-                        height = 40f + Random.nextFloat() * 60f,
-                        glyphVariant = Random.nextInt(3),
-                        phase = Random.nextFloat() * 6.2832f
+                            (random.nextFloat() - 0.5f) * 24f,
+                        height = 40f + random.nextFloat() * 60f,
+                        glyphVariant = random.nextInt(3),
+                        phase = random.nextFloat() * 6.2832f
                     )
                 }
             )
@@ -144,7 +147,7 @@ class TethysViewModel(private val store: AquariumStore) {
         if (maxWidthPx <= 0f || maxHeightPx <= 0f) return
         worldInitialized = true
         val s = _uiState.value
-        val slots = fishSpawnSlots.shuffled()
+        val slots = fishSpawnSlots.shuffled(random)
         val spacing = maxWidthPx / (slots.size + 1)
         _uiState.value = s.copy(
             sharkX = maxWidthPx / 2f,
@@ -346,12 +349,12 @@ class TethysViewModel(private val store: AquariumStore) {
             if (!f.alive) {
                 val next = f.copy(respawnTimer = f.respawnTimer - 1)
                 if (next.respawnTimer <= 0) {
-                    val edge = Random.nextInt(4)
+                    val edge = random.nextInt(4)
                     val (fx, fy) = when (edge) {
-                        0 -> Pair(Random.nextFloat() * maxWidthPx, -sizeOf(f.species).second)
-                        1 -> Pair(Random.nextFloat() * maxWidthPx, maxHeightPx + sizeOf(f.species).second)
-                        2 -> Pair(-sizeOf(f.species).first, Random.nextFloat() * maxHeightPx)
-                        else -> Pair(maxWidthPx + sizeOf(f.species).first, Random.nextFloat() * maxHeightPx)
+                        0 -> Pair(random.nextFloat() * maxWidthPx, -sizeOf(f.species).second)
+                        1 -> Pair(random.nextFloat() * maxWidthPx, maxHeightPx + sizeOf(f.species).second)
+                        2 -> Pair(-sizeOf(f.species).first, random.nextFloat() * maxHeightPx)
+                        else -> Pair(maxWidthPx + sizeOf(f.species).first, random.nextFloat() * maxHeightPx)
                     }
                     newFish(f.species, fx, fy)
                 } else {
@@ -661,7 +664,7 @@ class TethysViewModel(private val store: AquariumStore) {
                     separationX += dx / dist * falloff
                     separationY += dy / dist * falloff
                 } else {
-                    val angle = Random.nextFloat() * 6.2832f
+                    val angle = random.nextFloat() * 6.2832f
                     separationX += cos(angle)
                     separationY += sin(angle)
                 }
@@ -703,7 +706,7 @@ class TethysViewModel(private val store: AquariumStore) {
                 val target = randomRoamTarget()
                 roamX = target.first
                 roamY = target.second
-                wanderTimer = Random.nextInt(
+                wanderTimer = random.nextInt(
                     TethysConfig.WANDER_INTERVAL_MIN,
                     TethysConfig.WANDER_INTERVAL_MAX
                 )
@@ -837,10 +840,10 @@ class TethysViewModel(private val store: AquariumStore) {
             bubbles.size < TethysConfig.MAX_BUBBLES
         ) {
             bubbles = bubbles + BubbleState(
-                x = Random.nextFloat() * maxWidthPx,
+                x = random.nextFloat() * maxWidthPx,
                 y = maxHeightPx + 10f,
                 speed = TethysConfig.BUBBLE_SPEED_MIN +
-                    Random.nextFloat() * (TethysConfig.BUBBLE_SPEED_MAX - TethysConfig.BUBBLE_SPEED_MIN)
+                    random.nextFloat() * (TethysConfig.BUBBLE_SPEED_MAX - TethysConfig.BUBBLE_SPEED_MIN)
             )
         }
         return bubbles
@@ -1350,17 +1353,17 @@ class TethysViewModel(private val store: AquariumStore) {
 
     private fun newFish(species: FishSpecies, x: Float, y: Float): FishState {
         val profile = speciesProfile(species)
-        val speed = profile.speedMin + Random.nextFloat() * (profile.speedMax - profile.speedMin)
-        val direction = if (Random.nextBoolean()) -1f else 1f
+        val speed = profile.speedMin + random.nextFloat() * (profile.speedMax - profile.speedMin)
+        val direction = if (random.nextBoolean()) -1f else 1f
         val target = randomRoamTarget()
         return FishState(
             species = species,
             x = x,
             y = y,
             velocityX = speed * direction,
-            velocityY = (Random.nextFloat() - 0.5f) * 0.3f,
+            velocityY = (random.nextFloat() - 0.5f) * 0.3f,
             alive = true,
-            wanderTimer = Random.nextInt(
+            wanderTimer = random.nextInt(
                 TethysConfig.WANDER_INTERVAL_MIN,
                 TethysConfig.WANDER_INTERVAL_MAX
             ),
@@ -1373,8 +1376,8 @@ class TethysViewModel(private val store: AquariumStore) {
         val margin = TethysConfig.FISH_ROAM_MARGIN
         val maxX = (maxWidthPx - margin).coerceAtLeast(margin)
         val maxY = (maxHeightPx - margin).coerceAtLeast(margin)
-        val targetX = margin + Random.nextFloat() * (maxX - margin)
-        val targetY = margin + Random.nextFloat() * (maxY - margin)
+        val targetX = margin + random.nextFloat() * (maxX - margin)
+        val targetY = margin + random.nextFloat() * (maxY - margin)
         return targetX to targetY
     }
 

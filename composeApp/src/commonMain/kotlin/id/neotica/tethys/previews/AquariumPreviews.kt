@@ -318,8 +318,6 @@ private fun ScoreShareProfileCardPreview() {
                     stats = listOf(
                         "REEF RUN" to "7",
                         "BUBBLE POPPER" to "5",
-                        "TIDAL SERPENT" to "6",
-                        "DEEP DUEL" to "24s",
                         "PEARL DIVE" to "12"
                     )
                 ),
