@@ -2,6 +2,7 @@
   <a href="#highlights">Highlights</a> •
   <a href="#features">Features</a> •
   <a href="SCREENSHOTS.md">Screenshots</a> •
+  <a href="#tethys-legacy">Legacy</a> •
   <a href="#architecture">Architecture</a> •
   <a href="#building">Building</a> •
   <a href="#tech-stack">Tech Stack</a>
@@ -61,6 +62,19 @@ The full gallery — themes, moods, menus, store, minigames, desktop, and the am
 - **Watch face, live wallpaper & desktop** — a Watch Face Format v1 wear face with time, battery, and steps; an Android live wallpaper; and the same Compose UI as a desktop JVM app.
 - **Local-first & private** — no accounts, ads, analytics, or network permissions. Progress is saved on-device; backups use the clipboard or Android's file picker, and score sharing only hands content to the app you choose. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 - **Bottom bar & persistence** — `FOOD`, `STORE`, `GAMES`, and `+` sit above the dirt; the `+` menu opens Stats, Lore, Minigames, Store, Fullscreen, and Settings. Progress survives relaunches with a `tethys1;…` backup code.
+
+---
+
+## Tethys Legacy (Android 1.5+)
+
+A separate, tiny **Java 7 / API 3** companion for old Android devices lives in [`legacy/`](legacy/README.md). It is a standalone Gradle project (not part of the root build; no Compose, Koin, or AndroidX):
+
+- Canvas aquarium with a braille shark, minnows, an ambient puffer, plants, bubbles, and dirt; feed, pet, drag, and scare interactions.
+- Egg → hatch, hunger/joy needs, `HAPPY`/`HUNGRY`/`BORED` moods, and hungry minnow hunting.
+- `GREEN`/`CYAN`/`AMBER` themes, stats, help, reset, local persistence, and a `tethys1;…` backup-code bridge with the modern app.
+- Bundled DejaVu Sans subset for braille; no permissions, network, or ads.
+
+Build with **JDK 8**: `cd legacy && JAVA_HOME=/path/to/jdk8 ./gradlew test assembleRelease` → `legacy/app/build/outputs/apk/app-release.apk`. CI is `.github/workflows/legacy.yml` (Cupcake resource checks, min-SDK-3 signing, `TethysLegacy-v1.0.0.apk`; GitHub/HoloMarket sideload, not Play — `targetSdk 21` is rejected by Android 14+ package installers).
 
 ---
 

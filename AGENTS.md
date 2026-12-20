@@ -5,7 +5,7 @@ This repository contains a Kotlin Multiplatform (KMP) project targeting Android 
 ---
 
 ## 1. Project & Module Architecture
-The project is split into four modules:
+The root Gradle build contains four modules, plus a standalone `legacy/` Android project (not included in root `settings.gradle.kts`):
 *   **`:shared`** — KMP library module containing all core entities, MVI logic (`TethysViewModel`, `TethysUiState`), theme elements (`Color`, `Theme`, `Type`), ASCII art, and utilities (`BrailleUtils`).
     *   *Targets:* `androidTarget` + `jvm("desktop")`.
 *   **`:composeApp`** — KMP application module providing phone and desktop entry points.
@@ -20,6 +20,7 @@ The project is split into four modules:
     *   No code, no dependencies. Assets are generated PNGs (see `tools/render_shark_frames.py`).
     *   *Play rule:* WFF resources must ship in an AAB **separate** from any Wear app logic bundle — the watch face module must never be merged into another app module.
     *   *Note:* The former `:wearApp` shark activity module was removed; the phone app (`:composeApp`) joins the same listing under the phone form factor later.
+*   **`legacy/`** — standalone Tethys Legacy Android app (`id.neotica.tethys.legacy`) for Android 1.5+ (API 3). Java 7, Gradle 3.5 / AGP 2.3.2, compileSdk 21, targetSdk 21, JDK 8; **not** part of the root Gradle build and does not reuse `:shared`, `:games`, Compose, Koin, or AndroidX. See section 8.
 
 ---
 
@@ -82,6 +83,12 @@ The project is split into four modules:
     TETHYS_SCREENSHOT_DIR="$PWD/resources/screenshots" ./gradlew :composeApp:desktopTest --tests "id.neotica.tethys.tools.ScreenshotRenderTest" --rerun-tasks
     ```
     `ScreenshotRenderTest` returns immediately unless `TETHYS_SCREENSHOT_DIR` is set. It renders the current `phone/` gallery screenshots (`aquarium-*`, `egg-intact`, `mood-*`, `menu`, `stats`, `lore-*`, `minigames`, `shop`, `settings`, `score-share`) and `desktop/app.png`. README keeps only three highlights (`aquarium-green`, `score-share`, `watchface-active`); the full gallery lives in `SCREENSHOTS.md`. `./tools/capture_screenshots.sh` remains the emulator flow for gameplay/device captures, and watch-face images come from `tools/render_shark_frames.py`. Compose previews for screens, panels, games, and characters live in the `previews/` packages of `:composeApp`, `:games`, and `:shared`.
+*   **Build/test Tethys Legacy** (standalone project; JDK 8 required, e.g. `/path/to/jdk8`; scripts live in `legacy/`):
+    ```bash
+    cd legacy && JAVA_HOME=/path/to/jdk8 ./gradlew test assembleDebug
+    cd legacy && JAVA_HOME=/path/to/jdk8 ./gradlew assembleRelease
+    ```
+    CI: `.github/workflows/legacy.yml`. Do not treat legacy failures as root-build regressions unless the task touches `legacy/`.
 *   **Create a Release (GitHub Actions):**
     Push a version tag to trigger the CI/CD pipeline that builds both APKs and publishes a GitHub Release:
     ```bash
@@ -177,4 +184,17 @@ The project is split into four modules:
     ./gradlew :watchFaceApp:bundleRelease  # Watch face (Wear form factor)
     ```
 *   **CI signing:** GitHub Actions decodes `TETHYS_KEYSTORE_BASE64` (plus `TETHYS_STORE_PASSWORD` / `TETHYS_KEY_ALIAS` / `TETHYS_KEY_PASSWORD` secrets) into a temporary `keystore.properties`, so CI APKs share the Play upload certificate. Debug and `debugRelease` builds use `applicationIdSuffix = ".dev"` so they coexist with Play installs; `release` keeps `id.neotica.tethys`. CI overrides versionCode via `CI_VERSION_CODE` (`100000 + run` for the app, `200000 + run` for the watch face) to stay unique and monotonic across form factors.
+
+---
+
+## 8. Legacy App (Tethys Legacy)
+
+*   **Project:** `legacy/` is a standalone Gradle 3.5 / AGP 2.3.2 Android project (`id.neotica.tethys.legacy`, label `Tethys Legacy`, `minSdkVersion 3`, `compileSdkVersion 21`, `targetSdkVersion 21`, Java 7, JDK 8). Never add it to the root `settings.gradle.kts`; build it with `legacy/gradlew`. Current version `1.0.0` / `versionCode 1`.
+*   **Dependencies:** no Compose, Koin, AndroidX, or Kotlin; plain `android.app.Activity`, custom `AquariumView` (Canvas) and Java 7. The only bundled dependency is a DejaVu Sans subset for Braille Patterns (`app/src/main/assets/fonts/DejaVuSans.ttf`, license in `assets/fonts/LICENSE_DEJAVU` and `legacy/THIRD_PARTY_NOTICES`). UI labels use `Typeface.MONOSPACE`; art uses `Typeface.createFromAsset`.
+*   **v1.0.0 features:** Canvas aquarium (braille shark + 5 minnows + 1 ambient puffer, plants, bubbles, dirt); tap water to feed a pellet, tap shark to pet, drag shark, tap fish to scare; egg → hatch; hunger/joy real-time decay with capped offline decay; `HAPPY`/`HUNGRY`/`BORED` moods; hungry shark hunts minnows (puffer is ambient/friendly); `SharedPreferences` persistence; three terminal themes (GREEN/CYAN/AMBER); stats, help, reset, and a `tethys1;…` backup-code bridge with copy/paste. No store/minigames/lore/share/FileProvider/live wallpaper.
+*   **Source layout:** `legacy/app/src/main/java/id/neotica/tethys/legacy/`: `TethysLegacyActivity`, `AquariumView`, `LegacyGame`, `LegacyRules`, `LegacyState`, `LegacyStore`, `BackupCodec`, `ClipboardHelper`, generated `Art`. `Art.java` and dirt patterns are generated from the modern Kotlin art by `legacy/tools/generate_art.py`; `legacy/tools/subset_font.py` rebuilds the font subset (requires `fonttools`). Unit tests (JUnit 4.12, `testOptions.unitTests.returnDefaultValues = true`) cover rules, gameplay, and backup codec; they run on the JVM with no emulator.
+*   **API 3 compatibility rules:** Cupcake resources must have an unqualified `res/drawable/<name>.png` default (density-qualified PNGs are packaged `-v4`; mipmaps/vectors/adaptive icons fail). Launcher is `@drawable/ic_launcher`, never `@mipmap/ic_launcher`. Avoid `View.postInvalidateOnAnimation`, `SharedPreferences.Editor.apply()` (use `commit()`), Java 8+ APIs, and top-level references to API 11 classes. `ClipboardHelper` isolates `android.text.ClipboardManager` (API 3–10) from the API 11+ `ClipboardManager`/`ClipData` path behind a runtime SDK check.
+*   **Backup bridge:** `BackupCodec.encode` emits a modern-compatible `tethys1;f=…;t=…;hu=…;jo=…;en=…;b=…` code with zeroed modern-only fields; `decode` accepts modern codes, keeps f/t/hu/jo/en/b, maps premium themes (3–5) to GREEN, and resets unsupported modern data on later export. Legacy stores `energy` only for codec compatibility.
+*   **CI:** `.github/workflows/legacy.yml` runs on `main`, PRs, `v*`, and `legacy-v*` tags: JDK 8, cached Android platform 21/build-tools 25.0.0, tests + `assembleRelease`, AAPT Cupcake icon/resource checks, `apksigner verify --min-sdk-version 3`, artifact upload, and on tags attaches `TethysLegacy-v<version>.apk` to the GitHub release (or creates a `legacy-v*` release), optionally submits to HoloMarket at `https://public.neotica.id/publish` with Tethys keystore secrets. Local signing uses `RELEASE_KEYSTORE_PATH`, `RELEASE_KEYSTORE_PASSWORD`, `RELEASE_KEYSTORE_ALIAS`, `RELEASE_KEY_PASSWORD` env vars; falls back to debug signing when absent.
+*   **Distribution caveat:** targetSdk 21 is intentional for old devices; modern Android 14+ package installers reject low-target APKs (and Wear/Play policies do not apply). Treat this as a GitHub/HoloMarket sideload companion, not a Play deliverable. A real API 3 emulator/device is hard to obtain; tests/CI verify Cupcake resources and signing, and logic is covered on JVM. Do not use an emulator for verification unless the user explicitly asks.
 
