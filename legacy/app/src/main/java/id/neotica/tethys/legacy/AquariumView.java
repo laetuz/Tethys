@@ -11,6 +11,7 @@ import android.os.Handler;
 import android.os.SystemClock;
 import android.view.MotionEvent;
 import android.view.View;
+import android.widget.Toast;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -483,6 +484,7 @@ final class AquariumView extends View {
                         "THEME: " + LegacyRules.themeName(game.state.themeIndex),
                         "BACKUP CODE",
                         "HOW TO PLAY",
+                        "CHECK FOR UPDATES",
                         "RESET",
                         "CLOSE"
                 };
@@ -580,6 +582,8 @@ final class AquariumView extends View {
                 "FEED AND PLAY TO KEEP IT",
                 "HAPPY. HUNGRY SHARKS HUNT",
                 "MINNOWS. PUFFERS ARE FRIENDS.",
+                "USE CHECK FOR UPDATES TO",
+                "OPEN HOLOMARKET.",
                 "MENU: STATS, THEME, BACKUP,",
                 "HELP AND RESET."
         };
@@ -743,6 +747,16 @@ final class AquariumView extends View {
         }
         if ("HOW TO PLAY".equals(label)) {
             openOverlay(OVERLAY_HELP);
+            return;
+        }
+        if ("CHECK FOR UPDATES".equals(label)) {
+            if (HoloMarketLauncher.openMyApps(getContext())) {
+                overlay = OVERLAY_NONE;
+                invalidate();
+            } else {
+                Toast.makeText(getContext(), R.string.holomarket_missing,
+                        Toast.LENGTH_LONG).show();
+            }
             return;
         }
         if ("RESET".equals(label)) {

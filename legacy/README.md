@@ -4,14 +4,15 @@ A standalone companion app for **Android 1.5 Cupcake (API 3) and later**, in the
 
 It lives in its own Gradle project under `legacy/` and is **not part of the root build**.
 
-## Features (v1.0.0)
+## Features (v1.0.1)
 
 - Canvas-rendered terminal aquarium: braille shark, five minnows, one ambient puffer, plants, bubbles, and dirt.
 - Tap water to drop a pellet and feed; tap the shark to pet it; drag the shark to steer it; tap a fish to scare it.
 - Hatch the shark from its egg on a fresh install.
 - Hunger and joy decay in real time (with capped offline decay); `HAPPY`, `HUNGRY`, and `BORED` moods. Hungry sharks hunt minnows.
 - Three terminal themes: `GREEN`, `CYAN`, and `AMBER`.
-- Stats panel plus a menu with theme, backup code, help, and reset.
+- Stats panel plus a menu with theme, backup code, help, update check, and reset.
+- `CHECK FOR UPDATES` opens HoloMarket's My Apps / app detail page through the public intent API in [`docs/INTENTS.md`](../docs/INTENTS.md); shows a Toast fallback when HoloMarket is not installed.
 - `tethys1;…` backup-code bridge with the modern Tethys app (copy/paste through the system clipboard). Only fields the legacy app understands are preserved; importing a legacy code into the modern app resets unsupported modern fields.
 - Locally persisted progress (`SharedPreferences`), no permissions, no network, no ads.
 

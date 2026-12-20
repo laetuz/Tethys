@@ -1,4 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Tethys Legacy</string>
+    <string name="holomarket_missing">HoloMarket is not installed. Install HoloMarket to check for updates.</string>
 </resources>
