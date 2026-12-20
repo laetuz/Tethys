@@ -52,10 +52,14 @@ import id.neotica.tethys.games.MiniGame
 import id.neotica.tethys.games.PearlDiveGame
 import id.neotica.tethys.games.ReefRunGame
 import id.neotica.tethys.data.FoodKind
+import id.neotica.tethys.data.ScoreShare
+import id.neotica.tethys.feature.lore.levelForFish
 import id.neotica.tethys.feature.lore.loreEntries
 import id.neotica.tethys.feature.lore.unlockedLoreCount
+import id.neotica.tethys.feature.share.ScoreSharePreview
 import id.neotica.tethys.games.TidalSerpentGame
 import id.neotica.tethys.ui.LocalFullscreenController
+import id.neotica.tethys.ui.LocalScoreSharer
 import id.neotica.tethys.ui.screen.characters.Bubble
 import id.neotica.tethys.ui.screen.characters.DirtSurface
 import id.neotica.tethys.ui.screen.characters.GlassRipple
@@ -89,14 +93,21 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
     val textMeasurer = rememberTextMeasurer()
     val colors = aquariumColors(state.themeIndex)
     val fullscreenController = LocalFullscreenController.current
+    val scoreSharer = LocalScoreSharer.current
     var lastScore by remember { mutableIntStateOf(state.totalFishEaten) }
     var isFullscreen by remember { mutableStateOf(false) }
     var menuOpen by remember { mutableStateOf(false) }
     var activePanel by remember { mutableStateOf<AquariumPanel?>(null) }
     var activeGame by remember { mutableStateOf<MiniGame?>(null) }
+    var pendingShare by remember { mutableStateOf<ScoreShare?>(null) }
     var feeding by remember { mutableStateOf(false) }
     var foodRowOpen by remember { mutableStateOf(false) }
     var selectedFood by remember { mutableStateOf(FoodKind.default) }
+    val shareScore: ((ScoreShare) -> Unit)? = if (scoreSharer.supported) {
+        { pendingShare = it }
+    } else {
+        null
+    }
     val unlockedLore = unlockedLoreCount(state.totalFishEaten)
     val hasUnseenLore = state.eggPhase == EggPhase.HATCHED && unlockedLore > state.loreSeen
 
@@ -577,7 +588,8 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                     sharkAgeMillis = nowMillis() - state.bornAtMillis,
                     coins = state.coins,
                     colors = colors,
-                    onClose = { activePanel = null }
+                    onClose = { activePanel = null },
+                    onShare = shareScore?.let { share -> { share(profileShare(state)) } }
                 )
                 AquariumPanel.LORE -> LorePanel(
                     fishEaten = state.totalFishEaten,
@@ -643,19 +655,22 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 colors = colors,
                 bestScore = state.reefBest,
                 onScore = { viewModel.submitReefScore(it) },
-                onExit = { activeGame = null }
+                onExit = { activeGame = null },
+                onShareScore = shareScore
             )
             MiniGame.BUBBLE_POPPER -> BubblePopperGame(
                 colors = colors,
                 bestScore = state.bubbleBest,
                 onScore = { viewModel.submitBubbleScore(it) },
-                onExit = { activeGame = null }
+                onExit = { activeGame = null },
+                onShareScore = shareScore
             )
             MiniGame.TIDAL_SERPENT -> TidalSerpentGame(
                 colors = colors,
                 bestScore = state.serpentBest,
                 onScore = { viewModel.submitSerpentScore(it) },
-                onExit = { activeGame = null }
+                onExit = { activeGame = null },
+                onShareScore = shareScore
             )
             MiniGame.DEEP_DUEL -> DeepDuelGame(
                 colors = colors,
@@ -664,18 +679,42 @@ fun TethysScreen(viewModel: TethysViewModel = koinInject()) {
                 onPayEntry = { viewModel.tryStartDuel(DUEL_ENTRY_COST) },
                 onEatUnderling = { viewModel.awardCoins(1) },
                 onWin = { viewModel.submitDuelWin(it, DUEL_WIN_REWARD) },
-                onExit = { activeGame = null }
+                onExit = { activeGame = null },
+                onShareScore = shareScore
             )
             MiniGame.PEARL_DIVE -> PearlDiveGame(
                 colors = colors,
                 bestScore = state.pearlBest,
                 onScore = { viewModel.submitPearlScore(it) },
-                onExit = { activeGame = null }
+                onExit = { activeGame = null },
+                onShareScore = shareScore
             )
             null -> Unit
         }
+
+        pendingShare?.let { summary ->
+            ScoreSharePreview(
+                summary = summary,
+                colors = colors,
+                onDismiss = { pendingShare = null }
+            )
+        }
     }
 }
+
+private fun profileShare(state: TethysUiState): ScoreShare = ScoreShare(
+    title = "SHARK PROFILE",
+    scoreLabel = "LEVEL",
+    scoreValue = levelForFish(state.totalFishEaten).toString(),
+    detail = "FISH EATEN ${state.totalFishEaten} · COINS ${state.coins}",
+    stats = listOf(
+        "REEF RUN" to state.reefBest.toString(),
+        "BUBBLE POPPER" to state.bubbleBest.toString(),
+        "TIDAL SERPENT" to state.serpentBest.toString(),
+        "DEEP DUEL" to if (state.duelBest > 0) "${state.duelBest}s" else "—",
+        "PEARL DIVE" to state.pearlBest.toString()
+    )
+)
 
 private fun foodColor(kind: FoodKind, colors: AquariumColors): Color = when (kind) {
     FoodKind.PELLETS -> colors.food

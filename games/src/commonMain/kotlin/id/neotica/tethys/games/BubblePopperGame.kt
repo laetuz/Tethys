@@ -36,6 +36,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.neotica.tethys.data.ScoreShare
 import id.neotica.tethys.ui.theme.AquariumColors
 import kotlin.math.ceil
 import kotlin.math.sin
@@ -77,7 +78,8 @@ fun BubblePopperGame(
     colors: AquariumColors,
     bestScore: Int,
     onScore: (Int) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onShareScore: ((ScoreShare) -> Unit)? = null
 ) {
     val density = LocalDensity.current
 
@@ -260,7 +262,21 @@ fun BubblePopperGame(
                                 phase = PopperPhase.PLAYING
                             )
                         },
-                        onQuit = onExit
+                        onQuit = onExit,
+                        onShare = onShareScore?.let { share ->
+                            {
+                                share(
+                                    ScoreShare(
+                                        title = "BUBBLE POPPER",
+                                        scoreLabel = "SCORE",
+                                        scoreValue = state.score.toString(),
+                                        bestLabel = "BEST",
+                                        bestValue = maxOf(bestScore, state.score).toString(),
+                                        detail = "COINS +${state.score / 3}"
+                                    )
+                                )
+                            }
+                        }
                     )
                 }
             }

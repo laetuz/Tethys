@@ -43,6 +43,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.neotica.tethys.data.ScoreShare
 import id.neotica.tethys.ui.screen.characters.ANGLER_LURE_ON_LEFT
 import id.neotica.tethys.ui.screen.characters.SHARK_NORMAL
 import id.neotica.tethys.ui.theme.AquariumColors
@@ -172,7 +173,8 @@ fun DeepDuelGame(
     onPayEntry: () -> Boolean,
     onEatUnderling: () -> Unit,
     onWin: (Int) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onShareScore: ((ScoreShare) -> Unit)? = null
 ) {
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
@@ -599,7 +601,26 @@ fun DeepDuelGame(
                             state.copy(message = "NEED $DUEL_ENTRY_COST COINS")
                         }
                     },
-                    onQuit = onExit
+                    onQuit = onExit,
+                    onShare = onShareScore?.let { share ->
+                        {
+                            val time = state.time.toInt()
+                            share(
+                                ScoreShare(
+                                    title = "DEEP DUEL",
+                                    scoreLabel = "TIME",
+                                    scoreValue = "${time}s",
+                                    bestLabel = "BEST",
+                                    bestValue = if (bestSeconds > 0) {
+                                        "${minOf(bestSeconds, time)}s"
+                                    } else {
+                                        "${time}s"
+                                    },
+                                    detail = "ANGLER QUEEN DEFEATED · +$DUEL_WIN_REWARD COINS"
+                                )
+                            )
+                        }
+                    }
                 )
                 DuelPhase.LOST -> DuelEndOverlay(
                     colors = colors,
@@ -618,7 +639,21 @@ fun DeepDuelGame(
                             state.copy(message = "NEED $DUEL_ENTRY_COST COINS")
                         }
                     },
-                    onQuit = onExit
+                    onQuit = onExit,
+                    onShare = onShareScore?.let { share ->
+                        {
+                            share(
+                                ScoreShare(
+                                    title = "DEEP DUEL",
+                                    scoreLabel = "WAVE",
+                                    scoreValue = "${state.waveIndex + 1}/$WAVE_COUNT",
+                                    bestLabel = "BEST",
+                                    bestValue = if (bestSeconds > 0) "${bestSeconds}s" else "—",
+                                    detail = "DEFEATED"
+                                )
+                            )
+                        }
+                    }
                 )
                 else -> Unit
             }
@@ -684,7 +719,8 @@ private fun DuelEndOverlay(
     message: String?,
     restartLabel: String,
     onRestart: () -> Unit,
-    onQuit: () -> Unit
+    onQuit: () -> Unit,
+    onShare: (() -> Unit)? = null
 ) {
     Column(
         modifier = Modifier.fillMaxSize(),
@@ -718,7 +754,8 @@ private fun DuelEndOverlay(
             colors = colors,
             onRestart = onRestart,
             onQuit = onQuit,
-            restartLabel = restartLabel
+            restartLabel = restartLabel,
+            onShare = onShare
         )
     }
 }

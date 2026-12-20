@@ -2,8 +2,10 @@ package id.neotica.tethys.previews
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.aspectRatio
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
@@ -13,7 +15,9 @@ import androidx.compose.ui.unit.dp
 import id.neotica.tethys.data.AquariumProgress
 import id.neotica.tethys.data.AquariumStore
 import id.neotica.tethys.data.FoodKind
+import id.neotica.tethys.data.ScoreShare
 import id.neotica.tethys.data.encodeFoodStock
+import id.neotica.tethys.feature.share.ScoreShareCard
 import id.neotica.tethys.feature.tethys.AquariumFoodRow
 import id.neotica.tethys.feature.tethys.AquariumMenu
 import id.neotica.tethys.feature.tethys.AquariumNavBar
@@ -142,7 +146,8 @@ private fun StatsPanelPreview() {
             sharkAgeMillis = 3_600_000L,
             coins = 13,
             colors = aquariumColors(0),
-            onClose = {}
+            onClose = {},
+            onShare = {}
         )
     }
 }
@@ -274,4 +279,57 @@ private fun SettingsPanelPreview() {
             onClose = {}
         )
     }
+}
+
+@Preview
+@Composable
+private fun ScoreShareGameCardPreview() {
+    TethysTheme(content = {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color.Black).padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ScoreShareCard(
+                summary = ScoreShare(
+                    title = "REEF RUN",
+                    scoreLabel = "SCORE",
+                    scoreValue = "12",
+                    bestLabel = "BEST",
+                    bestValue = "12",
+                    detail = "COINS +6"
+                ),
+                colors = aquariumColors(0),
+                modifier = Modifier.width(280.dp).aspectRatio(9f / 16f)
+            )
+        }
+    })
+}
+
+@Preview
+@Composable
+private fun ScoreShareProfileCardPreview() {
+    TethysTheme(content = {
+        Box(
+            modifier = Modifier.fillMaxSize().background(Color.Black).padding(16.dp),
+            contentAlignment = Alignment.Center
+        ) {
+            ScoreShareCard(
+                summary = ScoreShare(
+                    title = "SHARK PROFILE",
+                    scoreLabel = "LEVEL",
+                    scoreValue = "5",
+                    detail = "FISH EATEN 43 · COINS 13",
+                    stats = listOf(
+                        "REEF RUN" to "7",
+                        "BUBBLE POPPER" to "5",
+                        "TIDAL SERPENT" to "6",
+                        "DEEP DUEL" to "24s",
+                        "PEARL DIVE" to "12"
+                    )
+                ),
+                colors = aquariumColors(1),
+                modifier = Modifier.width(280.dp).aspectRatio(9f / 16f)
+            )
+        }
+    })
 }

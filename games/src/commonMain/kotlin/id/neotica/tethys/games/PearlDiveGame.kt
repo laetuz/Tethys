@@ -35,6 +35,7 @@ import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.neotica.tethys.data.ScoreShare
 import id.neotica.tethys.ui.screen.characters.SHARK_NORMAL
 import id.neotica.tethys.ui.theme.AquariumColors
 import kotlin.math.abs
@@ -86,7 +87,8 @@ fun PearlDiveGame(
     colors: AquariumColors,
     bestScore: Int,
     onScore: (Int) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onShareScore: ((ScoreShare) -> Unit)? = null
 ) {
     val density = LocalDensity.current
     var state by remember { mutableStateOf(PearlState()) }
@@ -314,7 +316,21 @@ fun PearlDiveGame(
                     GameOverActions(
                         colors = colors,
                         onRestart = { state = freshPearlRun() },
-                        onQuit = onExit
+                        onQuit = onExit,
+                        onShare = onShareScore?.let { share ->
+                            {
+                                share(
+                                    ScoreShare(
+                                        title = "PEARL DIVE",
+                                        scoreLabel = "PEARLS",
+                                        scoreValue = state.pearls.toString(),
+                                        bestLabel = "BEST",
+                                        bestValue = maxOf(bestScore, state.pearls).toString(),
+                                        detail = "PERFECTS ${state.perfects} · COINS +${state.pearls / 2}"
+                                    )
+                                )
+                            }
+                        }
                     )
                 }
             }

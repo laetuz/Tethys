@@ -377,7 +377,8 @@ fun StatsPanel(
     sharkAgeMillis: Long,
     coins: Int,
     colors: AquariumColors,
-    onClose: () -> Unit
+    onClose: () -> Unit,
+    onShare: (() -> Unit)? = null
 ) {
     val level = levelForFish(fishEaten)
     val toNext = fishToNextLevel(fishEaten)
@@ -390,6 +391,10 @@ fun StatsPanel(
             StatRow("TO LV ${level + 1}", "$toNext FISH", colors)
         } else {
             StatRow("NEXT", "MAX", colors)
+        }
+        if (onShare != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            ActionRow(label = "SHARE SCORE", colors = colors, onClick = onShare)
         }
     }
 }

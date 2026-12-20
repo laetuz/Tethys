@@ -36,6 +36,7 @@ import androidx.compose.ui.text.rememberTextMeasurer
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.neotica.tethys.data.ScoreShare
 import id.neotica.tethys.ui.screen.characters.SHARK_NORMAL
 import id.neotica.tethys.ui.screen.characters.SHARK_NORMAL2
 import id.neotica.tethys.ui.theme.AquariumColors
@@ -80,7 +81,8 @@ fun ReefRunGame(
     colors: AquariumColors,
     bestScore: Int,
     onScore: (Int) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onShareScore: ((ScoreShare) -> Unit)? = null
 ) {
     val density = LocalDensity.current
     val textMeasurer = rememberTextMeasurer()
@@ -321,7 +323,21 @@ fun ReefRunGame(
                                 playerVy = flapVelocity
                             )
                         },
-                        onQuit = onExit
+                        onQuit = onExit,
+                        onShare = onShareScore?.let { share ->
+                            {
+                                share(
+                                    ScoreShare(
+                                        title = "REEF RUN",
+                                        scoreLabel = "SCORE",
+                                        scoreValue = state.score.toString(),
+                                        bestLabel = "BEST",
+                                        bestValue = maxOf(bestScore, state.score).toString(),
+                                        detail = "COINS +${state.score / 2}"
+                                    )
+                                )
+                            }
+                        }
                     )
                 }
             }

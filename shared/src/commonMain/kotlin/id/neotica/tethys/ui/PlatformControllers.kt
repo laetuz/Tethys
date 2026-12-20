@@ -1,6 +1,8 @@
 package id.neotica.tethys.ui
 
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.ui.graphics.ImageBitmap
+import id.neotica.tethys.data.ScoreShare
 
 interface FullscreenController {
     fun setFullscreen(enabled: Boolean)
@@ -42,4 +44,22 @@ object NoOpWallpaperLauncher : WallpaperLauncher {
 
 val LocalWallpaperLauncher = staticCompositionLocalOf<WallpaperLauncher> {
     NoOpWallpaperLauncher
+}
+
+interface ScoreSharer {
+    val supported: Boolean
+    val instagramStorySupported: Boolean
+    suspend fun shareScore(image: ImageBitmap, summary: ScoreShare)
+    suspend fun shareToInstagramStory(image: ImageBitmap, summary: ScoreShare): Boolean
+}
+
+object NoOpScoreSharer : ScoreSharer {
+    override val supported: Boolean = false
+    override val instagramStorySupported: Boolean = false
+    override suspend fun shareScore(image: ImageBitmap, summary: ScoreShare) = Unit
+    override suspend fun shareToInstagramStory(image: ImageBitmap, summary: ScoreShare): Boolean = false
+}
+
+val LocalScoreSharer = staticCompositionLocalOf<ScoreSharer> {
+    NoOpScoreSharer
 }

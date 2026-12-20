@@ -36,6 +36,7 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.withStyle
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
+import id.neotica.tethys.data.ScoreShare
 import id.neotica.tethys.ui.theme.AquariumColors
 import kotlin.math.abs
 import kotlin.math.min
@@ -88,7 +89,8 @@ fun TidalSerpentGame(
     colors: AquariumColors,
     bestScore: Int,
     onScore: (Int) -> Unit,
-    onExit: () -> Unit
+    onExit: () -> Unit,
+    onShareScore: ((ScoreShare) -> Unit)? = null
 ) {
     val density = LocalDensity.current
     var state by remember { mutableStateOf(initialSerpent()) }
@@ -259,7 +261,21 @@ fun TidalSerpentGame(
                             phase = SerpentPhase.PLAYING
                         )
                     },
-                    onQuit = onExit
+                    onQuit = onExit,
+                    onShare = onShareScore?.let { share ->
+                        {
+                            share(
+                                ScoreShare(
+                                    title = "TIDAL SERPENT",
+                                    scoreLabel = "FOOD",
+                                    scoreValue = state.score.toString(),
+                                    bestLabel = "BEST",
+                                    bestValue = maxOf(bestScore, state.score).toString(),
+                                    detail = "COINS +${state.score / 2}"
+                                )
+                            )
+                        }
+                    }
                 )
             }
         }

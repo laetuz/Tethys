@@ -112,22 +112,35 @@ fun GameOverActions(
     onRestart: () -> Unit,
     onQuit: () -> Unit,
     modifier: Modifier = Modifier,
-    restartLabel: String = "RESTART"
+    restartLabel: String = "RESTART",
+    onShare: (() -> Unit)? = null
 ) {
-    Row(
+    Column(
         modifier = modifier,
-        horizontalArrangement = Arrangement.spacedBy(12.dp)
+        horizontalAlignment = Alignment.CenterHorizontally
     ) {
-        OverActionButton(
-            label = restartLabel,
-            color = colors.shark,
-            onClick = onRestart
-        )
-        OverActionButton(
-            label = "QUIT",
-            color = colors.shark.copy(alpha = 0.65f),
-            onClick = onQuit
-        )
+        Row(
+            horizontalArrangement = Arrangement.spacedBy(12.dp)
+        ) {
+            OverActionButton(
+                label = restartLabel,
+                color = colors.shark,
+                onClick = onRestart
+            )
+            OverActionButton(
+                label = "QUIT",
+                color = colors.shark.copy(alpha = 0.65f),
+                onClick = onQuit
+            )
+        }
+        if (onShare != null) {
+            Spacer(modifier = Modifier.height(8.dp))
+            OverActionButton(
+                label = "SHARE",
+                color = colors.food,
+                onClick = onShare
+            )
+        }
     }
 }
 
