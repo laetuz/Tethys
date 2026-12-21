@@ -55,5 +55,5 @@ Tidal Serpent and Deep Duel are implemented in `:games` but are currently hidden
 
 | Preview | Feature |
 |---------|---------|
-| <img src="resources/screenshots/wear/watchface-active.png" width="180" alt="Watch face active"> <img src="resources/screenshots/wear/watchface-ambient.png" width="180" alt="Watch face ambient"> | **Watch face** — a Watch Face Format v1 face with time, battery, and steps; the shark swims with four frames and bubbles, then turns white and freezes in ambient mode. |
+| <img src="resources/screenshots/wear/watchface-active.png" width="180" alt="Watch face active"> <img src="resources/screenshots/wear/watchface-ambient.png" width="180" alt="Watch face ambient"> | **Watch face** — a Watch Face Format v4 face (Wear OS 6+) with time, battery, and steps; the shark swims with four frames and bubbles, then turns white and freezes in ambient mode. |
 | <img src="resources/screenshots/desktop/app.png" width="320" alt="Desktop app"> | **Desktop** — the same Compose UI runs on the JVM with a persistent `~/.tethys/aquarium.properties` store. |

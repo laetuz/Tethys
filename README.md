@@ -59,7 +59,7 @@ The full gallery — themes, moods, menus, store, minigames, desktop, and the am
 - **Store, food & cosmetics** — buy food stacks (pellets, flakes, krill, and shark-only feeder minnow, tuna, and puffer), tank decorations, a shark crown, and premium themes. Equip or unequip owned decorations and the crown directly from the store.
 - **Minigames** — **REEF RUN**, **BUBBLE POPPER**, and **PEARL DIVE** share persistent bests and one coin bank. Tidal Serpent and Deep Duel remain in the codebase but are hidden from the hub and shared profile for now.
 - **Score sharing** — every game-over screen has `SHARE`, and Stats has `SHARE SCORE`. A 9:16 card in the current theme (ASCII shark, score/best/coins, or the three hub game bests) carries an ASCII Google Play mark and `Shared from Tethys`, then goes to the Android share sheet or Instagram's composer. No links or handles.
-- **Watch face, live wallpaper & desktop** — a Watch Face Format v1 wear face with time, battery, and steps; an Android live wallpaper; and the same Compose UI as a desktop JVM app.
+- **Watch face, live wallpaper & desktop** — a Watch Face Format v4 wear face (Wear OS 6+) with time, battery, and steps; an Android live wallpaper; and the same Compose UI as a desktop JVM app.
 - **Local-first & private** — no accounts, ads, analytics, or network permissions. Progress is saved on-device; backups use the clipboard or Android's file picker, and score sharing only hands content to the app you choose. See [PRIVACY_POLICY.md](PRIVACY_POLICY.md).
 - **Bottom bar & persistence** — `FOOD`, `STORE`, `GAMES`, and `+` sit above the dirt; the `+` menu opens Stats, Lore, Minigames, Store, Fullscreen, and Settings. Progress survives relaunches with a `tethys1;…` backup code.
 
@@ -127,7 +127,7 @@ Tethys
 ./gradlew :watchFaceApp:bundleRelease
 ```
 
-> **Watch face note:** the face is a Watch Face Format v1 document (resource-only, `id.neotica.tethys`), required for Wear OS 5+ pickers and Play installs. Regenerate its braille frame assets with `python3 tools/render_shark_frames.py` (requires `pip install pillow matplotlib`).
+> **Watch face note:** the face is a Watch Face Format v4 document (resource-only, `id.neotica.tethys`) requiring Wear OS 6+ (API 36+); older Wear OS 4/5 devices stay on the prior v1 release. Regenerate its braille frame assets with `python3 tools/render_shark_frames.py` (requires `pip install pillow matplotlib`).
 
 > **Screenshots:** most highlight and gallery images are rendered from the shared Compose UI with a headless desktop test (no emulator):
 > ```bash
@@ -146,5 +146,5 @@ Tethys
 | DI | Koin 4.2.1 |
 | Architecture | MVI (TethysViewModel → TethysUiState → TethysScreen) |
 | Games | `:games` KMP library (Compose canvas/text, frame loops) |
-| Watch face | Watch Face Format v1 (XML + pre-rendered PNG frames) |
+| Watch face | Watch Face Format v4 (XML + pre-rendered PNG frames, Wear OS 6+) |
 | Build | Gradle + AGP 9.2.1 + KMP plugin |

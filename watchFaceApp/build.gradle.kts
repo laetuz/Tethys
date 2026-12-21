@@ -17,10 +17,10 @@ android {
 
     defaultConfig {
         applicationId = "id.neotica.tethys"
-        minSdk = 33
+        minSdk = 36
         targetSdk = 36
-        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 25
-        versionName = "1.2.1"
+        versionCode = System.getenv("CI_VERSION_CODE")?.toIntOrNull() ?: 26
+        versionName = "1.2.2"
     }
 
     val hasReleaseKeys = keystoreProperty("storeFile")?.let { rootProject.file(it).exists() } == true

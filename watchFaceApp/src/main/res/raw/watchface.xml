@@ -7,7 +7,7 @@
 
         <!-- ===================== Time (top) ===================== -->
         <PartText x="0" y="28" width="450" height="72" alpha="255">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Variant mode="AMBIENT" target="alpha" value="0" duration="0" />
             <Text align="CENTER">
                 <Font family="SYNC_TO_DEVICE" size="54" weight="NORMAL" slant="NORMAL" color="#FF00FF00">
                     <Template><![CDATA[%s:%s]]>
@@ -18,7 +18,7 @@
             </Text>
         </PartText>
         <PartText x="0" y="28" width="450" height="72" alpha="0">
-            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Variant mode="AMBIENT" target="alpha" value="255" duration="0" />
             <Text align="CENTER">
                 <Font family="SYNC_TO_DEVICE" size="54" weight="NORMAL" slant="NORMAL" color="#FFFFFFFF">
                     <Template><![CDATA[%s:%s]]>
@@ -31,7 +31,7 @@
 
         <!-- ============== Bubbles (behind shark) ================ -->
         <Group name="bubbles" x="0" y="0" width="450" height="450" alpha="255">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Variant mode="AMBIENT" target="alpha" value="0" duration="0" />
             <Condition>
                 <Expressions>
                     <Expression name="bf1"><![CDATA[[SECOND] % 4 == 0 && [MILLISECOND] < 500]]></Expression>
@@ -85,7 +85,7 @@
             </Condition>
         </Group>
         <Group name="bubbles_ambient" x="0" y="0" width="450" height="450" alpha="0">
-            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Variant mode="AMBIENT" target="alpha" value="255" duration="0" />
             <Condition>
                 <Expressions>
                     <Expression name="bf1"><![CDATA[[SECOND] % 4 == 0 && [MILLISECOND] < 500]]></Expression>
@@ -141,7 +141,7 @@
 
         <!-- ============ Shark (center, swim + bob) ============== -->
         <Group name="shark_swim" x="0" y="0" width="450" height="450" alpha="255">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Variant mode="AMBIENT" target="alpha" value="0" duration="0" />
             <Transform target="y" mode="BY"
                 value="abs(([SECOND_MILLISECOND] % 2) - 1) * 8 - 4" />
             <Condition>
@@ -173,7 +173,7 @@
             </Condition>
         </Group>
         <Group name="shark_swim_ambient" x="0" y="0" width="450" height="450" alpha="0">
-            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Variant mode="AMBIENT" target="alpha" value="255" duration="0" />
             <Condition>
                 <Expressions>
                     <Expression name="shark_f1"><![CDATA[[MILLISECOND] < 250]]></Expression>
@@ -205,7 +205,7 @@
 
         <!-- ============ Battery + steps (bottom) ================= -->
         <PartText x="0" y="356" width="450" height="48" alpha="255">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Variant mode="AMBIENT" target="alpha" value="0" duration="0" />
             <Text align="CENTER">
                 <Font family="SYNC_TO_DEVICE" size="30" weight="NORMAL" slant="NORMAL" color="#FF00FF00">
                     <Template><![CDATA[%d%%  %d]]>
@@ -216,7 +216,7 @@
             </Text>
         </PartText>
         <PartText x="0" y="356" width="450" height="48" alpha="0">
-            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Variant mode="AMBIENT" target="alpha" value="255" duration="0" />
             <Text align="CENTER">
                 <Font family="SYNC_TO_DEVICE" size="30" weight="NORMAL" slant="NORMAL" color="#FFFFFFFF">
                     <Template><![CDATA[%d%%  %d]]>
@@ -229,11 +229,11 @@
 
         <!-- ===================== Dirt (ground) =================== -->
         <PartImage x="0" y="414" width="450" height="36" alpha="255">
-            <Variant mode="AMBIENT" target="alpha" value="0" />
+            <Variant mode="AMBIENT" target="alpha" value="0" duration="0" />
             <Image resource="@drawable/dirt" />
         </PartImage>
         <PartImage x="0" y="414" width="450" height="36" alpha="0">
-            <Variant mode="AMBIENT" target="alpha" value="255" />
+            <Variant mode="AMBIENT" target="alpha" value="255" duration="0" />
             <Image resource="@drawable/dirt_ambient" />
         </PartImage>
 

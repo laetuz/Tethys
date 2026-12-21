@@ -16,7 +16,7 @@ The root Gradle build contains four modules, plus a standalone `legacy/` Android
     *   Contains `ReefRunGame`, `BubblePopperGame`, `TidalSerpentGame`, `DeepDuelGame`, the `MiniGame` enum, and shared `GameChrome` (48 dp close button + exit confirmation bar).
     *   Same KMP variant rules as `:composeApp`: declare Compose deps in every source set and keep a matching `debugRelease` build type.
 *   **`:watchFaceApp`** — Watch Face Format (WFF) watch face, **resource-only** (`android:hasCode="false"`). This is the Wear OS deliverable of the `id.neotica.tethys` Play listing.
-    *   *Package:* `id.neotica.tethys`. `minSdk = 33` (WFF v1), `targetSdk = 36`; Play release `versionCode = 8` (stable local 1.2.1 uses `25`).
+    *   *Package:* `id.neotica.tethys`. `minSdk = 36` (WFF v4, Wear OS 6+), `targetSdk = 36`; Play release `versionCode = 8` (local 1.2.2 uses `26`).
     *   No code, no dependencies. Assets are generated PNGs (see `tools/render_shark_frames.py`).
     *   *Play rule:* WFF resources must ship in an AAB **separate** from any Wear app logic bundle — the watch face module must never be merged into another app module.
     *   *Note:* The former `:wearApp` shark activity module was removed; the phone app (`:composeApp`) joins the same listing under the phone form factor later.
@@ -31,7 +31,7 @@ The root Gradle build contains four modules, plus a standalone `legacy/` Android
     *   `android.builtInKotlin=false` is set globally in `gradle.properties` to prevent conflicts between KMP and AGP's built-in Kotlin support.
 *   **WFF Gradle Quirks (`:watchFaceApp`):**
     *   AGP still dexes the generated `R` class even with `hasCode="false"`, and `bundleRelease`/bundletool rejects any dex in a watch face bundle. Keep `isMinifyEnabled = true` for all build types (R8 empties the dex) and `isShrinkResources = false` (the shrinker cannot see WFF-referenced resources).
-    *   `minSdk = 33` is required for WFF; versionCode must stay above whatever was last uploaded to the `id.neotica.tethys` listing.
+    *   `minSdk = 36` is required for WFF v4 (Wear OS 6+); versionCode must stay above whatever was last uploaded to the `id.neotica.tethys` listing.
 
 ---
 
@@ -150,21 +150,21 @@ The root Gradle build contains four modules, plus a standalone `legacy/` Android
 
 ## 6. Watch Face Specifics (Watch Face Format)
 
-*   **Format:** The watch face is a **Watch Face Format v1** document (`:watchFaceApp/src/main/res/raw/watchface.xml`), targeting Wear OS 4+ (API 33+). No Kotlin code — the Wear OS system renders it.
+*   **Format:** The watch face is a **Watch Face Format v4** document (`:watchFaceApp/src/main/res/raw/watchface.xml`), targeting Wear OS 6+ (API 36+). No Kotlin code — the Wear OS system renders it.
 *   **Why WFF:** Wear OS 5+ devices/emulators only list WFF watch faces in the picker. The legacy `androidx.wear.watchface` service approach is deprecated and silently hidden on Wear OS 5. As of Jan 2026 Google requires WFF for watch face installs.
 *   **Packaging:** Play requires the WFF watch face AAB to be **separate** from any Wear app logic bundle. The `id.neotica.tethys` listing serves the watch face to Wear devices and (later) the phone app to phones — separate bundles per form factor, same listing.
 *   **Manifest:**
     *   `<application android:hasCode="false">`
-    *   `<property android:name="com.google.wear.watchface.format.version" android:value="1" />`
+    *   `<property android:name="com.google.wear.watchface.format.version" android:value="4" />`
     *   `android.hardware.type.watch` uses-feature
 *   **Data Sources:** Time `[HOUR_0_23_Z]`/`[MINUTE_Z]`, battery `[BATTERY_PERCENT]`, steps `[STEP_COUNT]` — all system-provided, **no permissions or Health Services needed**.
 *   **Swim Animation:** Four pre-rendered PNG frames (green + white ambient variants) toggled by `<Condition>` on `[MILLISECOND]` quarters (250 ms each, 4 fps; play order 1→3→2→4 for a ping-pong swish). Bob is a `<Transform target="y" mode="BY">` triangle-wave expression on `[SECOND_MILLISECOND]` (±4 units).
 *   **Bubbles:** Eight pre-rendered bubble layers (green + white ambient) drawn behind the shark, toggled by `<Condition>` on `[SECOND] % 4` / `[MILLISECOND]` (500 ms cadence, 4 s loop). Bubbles are rendered by `tools/render_shark_frames.py` (not expression transforms — data-source transforms are inert on some WFF runtimes).
 *   **Dirt:** Static two-row braille ground strip (`dirt.png` / `dirt_ambient.png`, rendered from `DirtSurface.kt` patterns by `tools/render_shark_frames.py`) placed at the bottom, masked into a curved seabed by the round clip.
-*   **Ambient Mode:** Duplicate layers with `alpha="0"` + `<Variant mode="AMBIENT" target="alpha" value="255">` (green layers hide in ambient, white layers show). Millisecond expressions stop updating in ambient, freezing the frame.
+*   **Ambient Mode:** Duplicate layers with `alpha="0"` + `<Variant mode="AMBIENT" target="alpha" value="255" duration="0">` (green layers hide in ambient, white layers show). Every ambient alpha `<Variant>` must include `duration="0"` to disable the AOD fade transition; without it, Wear OS 6 can leave active layers hidden after ambient (Google issue 452423520). Millisecond expressions stop updating in ambient, freezing the frame.
 *   **ASCII Art Rendering:** `SHARK_NORMAL`..`SHARK_NORMAL4` and the `DirtSurface.kt` braille patterns are rendered to PNG by `tools/render_shark_frames.py` using DejaVu Sans (the mono DejaVu variant lacks Braille Patterns; regular DejaVu Sans has them at uniform 1500-unit advance). Ordinary spaces are normalized to U+2800 so the braille grid aligns.
 *   **Preview:** `res/xml/watch_face_info.xml` references `@drawable/preview` (450×450 PNG mock with time, shark, bubbles, stats, and dirt rendered by the same script).
-*   **Release line:** `1.2.1` is the current stable release (local `versionCode = 24` for the phone app, `25` for the watch face; watch face Play release is 8 / 1.1.0, phone app not yet uploaded to Play). `1.2.0` was a broken release (Koin DI crash on launch — use `1.2.1`). Use distinct local codes per form factor before uploading to the `id.neotica.tethys` Play listing; local `versionCode` must stay above Play-burned codes (3, 4, and 8 for the watch face).
+*   **Release line:** Phone `1.2.1` is the current stable phone release (local `versionCode = 24`; not yet uploaded to Play). Watch face `1.2.2` (local `versionCode = 26`, WFF v4 / Wear OS 6+) fixes the active-layer ambient bug; Play release is 8 / 1.1.0 (WFF v1, Wear OS 4+), and older devices stay on that release. `1.2.0` was a broken release (Koin DI crash on launch — use `1.2.1`). Use distinct local codes per form factor before uploading to the `id.neotica.tethys` Play listing; local `versionCode` must stay above Play-burned codes (3, 4, and 8 for the watch face).
 
 ---
 
