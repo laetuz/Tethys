@@ -114,18 +114,25 @@ public class LegacyGameTest {
     @Test
     public void importStateRebuildsTankAndTheme() {
         LegacyGame game = newGame(false, 5000000L);
-        LegacyState imported = new LegacyState(9, 2, 45f, 55f, 60f, 4000000L, 0L);
+        LegacyState imported = new LegacyState(9, 2, 45f, 55f, 60f, 4000000L, 0L,
+                7, 11, 4);
         game.importState(imported, 6000000L);
         assertTrue(game.hatched);
         assertEquals(9, game.state.totalFishEaten);
         assertEquals(2, game.state.themeIndex);
         assertEquals(4000000L, game.state.bornAtMillis);
+        assertEquals(7, game.state.reefBest);
+        assertEquals(11, game.state.bubbleBest);
+        assertEquals(4, game.state.pearlBest);
         assertEquals(LegacyGame.MINNOW_COUNT + LegacyGame.PUFFER_COUNT, game.fish.size());
     }
 
     @Test
     public void resetReturnsToEgg() {
         LegacyGame game = newGame(true, 5000000L);
+        game.state.reefBest = 10;
+        game.state.bubbleBest = 20;
+        game.state.pearlBest = 30;
         game.dropPellet(100f, 100f);
         game.resetToEgg();
         assertFalse(game.hatched);
@@ -134,5 +141,8 @@ public class LegacyGameTest {
         assertEquals(0, game.state.totalFishEaten);
         assertEquals(0L, game.state.bornAtMillis);
         assertEquals(LegacyRules.THEME_GREEN, game.state.themeIndex);
+        assertEquals(0, game.state.reefBest);
+        assertEquals(0, game.state.bubbleBest);
+        assertEquals(0, game.state.pearlBest);
     }
 }

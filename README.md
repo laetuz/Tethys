@@ -72,10 +72,11 @@ A separate, tiny **Java 7 / API 3** companion for old Android devices lives in [
 - Canvas aquarium with a braille shark, minnows, an ambient puffer, plants, bubbles, and dirt; feed, pet, drag, and scare interactions.
 - Egg → hatch, hunger/joy needs, `HAPPY`/`HUNGRY`/`BORED` moods, and hungry minnow hunting.
 - `GREEN`/`CYAN`/`AMBER` themes, stats, help, reset, local persistence, and a `tethys1;…` backup-code bridge with the modern app.
+- `GAMES` hub with `REEF RUN`, `BUBBLE POPPER`, and `PEARL DIVE`, plus persisted best scores bridged through the backup code.
 - `CHECK FOR UPDATES` opens HoloMarket's My Apps page through HoloMarket's public intent API (`docs/INTENTS.md`).
 - Bundled DejaVu Sans subset for braille; no permissions, network, or ads.
 
-Build with **JDK 8**: `cd legacy && JAVA_HOME=/path/to/jdk8 ./gradlew test assembleRelease` → `legacy/app/build/outputs/apk/app-release.apk`. CI is `.github/workflows/legacy.yml` (Cupcake resource checks, min-SDK-3 signing, `TethysLegacy-v1.0.0.apk`; GitHub/HoloMarket sideload, not Play — `targetSdk 21` is rejected by Android 14+ package installers).
+Build with **JDK 8**: `cd legacy && JAVA_HOME=/path/to/jdk8 ./gradlew test assembleRelease` → `legacy/app/build/outputs/apk/app-release.apk`. CI is `.github/workflows/legacy.yml` (Cupcake resource checks, min-SDK-3 signing, `TethysLegacy-v1.1.0.apk`; GitHub/HoloMarket sideload, not Play — `targetSdk 21` is rejected by Android 14+ package installers).
 
 ---
 

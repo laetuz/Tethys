@@ -24,6 +24,7 @@ final class AquariumView extends View {
     private static final int OVERLAY_BACKUP = 3;
     private static final int OVERLAY_HELP = 4;
     private static final int OVERLAY_RESET = 5;
+    private static final int OVERLAY_GAMES = 6;
 
     private static final int MODE_NONE = 0;
     private static final int MODE_OVERLAY = 1;
@@ -31,6 +32,12 @@ final class AquariumView extends View {
     private static final int MODE_EGG = 3;
     private static final int MODE_SHARK = 4;
     private static final int MODE_WATER = 5;
+    private static final int MODE_GAME = 6;
+
+    private static final int GAME_NONE = 0;
+    private static final int GAME_REEF = 1;
+    private static final int GAME_BUBBLE = 2;
+    private static final int GAME_PEARL = 3;
 
     private static final class Palette {
         final int shark;
@@ -76,6 +83,11 @@ final class AquariumView extends View {
     private final Path plantPath = new Path();
     private final RectF menuButtonRect = new RectF();
     private final RectF panelRect = new RectF();
+    private final RectF gameCloseRect = new RectF();
+    private final RectF gameExitRect = new RectF();
+    private final RectF gameKeepRect = new RectF();
+    private final RectF gameRestartRect = new RectF();
+    private final RectF gameQuitRect = new RectF();
     private final List<RectF> rowRects = new ArrayList<RectF>();
     private final List<Bubble> bubbles = new ArrayList<Bubble>();
     private final List<Plant> plants = new ArrayList<Plant>();
@@ -107,6 +119,14 @@ final class AquariumView extends View {
     private float crackTimer;
     private float ambientTime;
     private boolean showHint = true;
+    private LegacyReefRun reefRun;
+    private LegacyBubblePopper bubblePopper;
+    private LegacyPearlDive pearlDive;
+    private int activeGame = GAME_NONE;
+    private boolean gameExitConfirm;
+    private float gameExitConfirmTimer;
+    private boolean gameScoreRecorded;
+    private float gameSharkTextSize = 4f;
 
     private final Runnable ticker = new Runnable() {
         @Override
@@ -121,6 +141,15 @@ final class AquariumView extends View {
             float dt = Math.min(0.1f, (now - lastTickUptime) / 1000f);
             lastTickUptime = now;
             ambientTime += dt;
+            if (activeGame != GAME_NONE) {
+                updateActiveGame(dt);
+                if (now - lastSaveUptime > 5000L) {
+                    saveNow();
+                }
+                invalidate();
+                handler.postDelayed(this, 33L);
+                return;
+            }
             if (cracking) {
                 crackTimer += dt;
                 if (crackTimer >= 0.55f) {
@@ -188,6 +217,19 @@ final class AquariumView extends View {
     }
 
     boolean handleBack() {
+        if (activeGame != GAME_NONE) {
+            if (gameExitConfirm) {
+                gameExitConfirm = false;
+            } else if (isActiveGameDone()) {
+                exitGame();
+                return true;
+            } else {
+                gameExitConfirm = true;
+                gameExitConfirmTimer = 4f;
+            }
+            invalidate();
+            return true;
+        }
         if (overlay != OVERLAY_NONE) {
             overlay = OVERLAY_NONE;
             invalidate();
@@ -197,6 +239,14 @@ final class AquariumView extends View {
     }
 
     void toggleMenu() {
+        if (activeGame != GAME_NONE) {
+            if (!gameExitConfirm) {
+                gameExitConfirm = true;
+                gameExitConfirmTimer = 4f;
+                invalidate();
+            }
+            return;
+        }
         if (overlay == OVERLAY_NONE) {
             openOverlay(OVERLAY_MENU);
         } else if (overlay == OVERLAY_MENU) {
@@ -235,6 +285,11 @@ final class AquariumView extends View {
         Palette palette = palette();
         artPaint.setTypeface(artTypeface);
         uiPaint.setTypeface(monoTypeface);
+
+        if (activeGame != GAME_NONE) {
+            drawGame(canvas, palette);
+            return;
+        }
 
         drawBackground(canvas, palette);
 
@@ -476,18 +531,31 @@ final class AquariumView extends View {
                 };
                 rows = new String[] {"RESET", "CANCEL"};
                 break;
+            case OVERLAY_GAMES:
+                title = "GAMES";
+                info = new String[] {"CHOOSE A GAME"};
+                rows = new String[] {
+                        "REEF RUN  BEST " + game.state.reefBest,
+                        "BUBBLE POPPER  BEST " + game.state.bubbleBest,
+                        "PEARL DIVE  BEST " + game.state.pearlBest,
+                        "CLOSE"
+                };
+                break;
             default:
                 title = "MENU";
                 info = new String[0];
-                rows = new String[] {
-                        "STATS",
-                        "THEME: " + LegacyRules.themeName(game.state.themeIndex),
-                        "BACKUP CODE",
-                        "HOW TO PLAY",
-                        "CHECK FOR UPDATES",
-                        "RESET",
-                        "CLOSE"
-                };
+                List<String> menuRows = new ArrayList<String>();
+                menuRows.add("STATS");
+                if (game.hatched) {
+                    menuRows.add("GAMES");
+                }
+                menuRows.add("THEME: " + LegacyRules.themeName(game.state.themeIndex));
+                menuRows.add("BACKUP CODE");
+                menuRows.add("HOW TO PLAY");
+                menuRows.add("CHECK FOR UPDATES");
+                menuRows.add("RESET");
+                menuRows.add("CLOSE");
+                rows = menuRows.toArray(new String[menuRows.size()]);
                 break;
         }
         currentRows = rows;
@@ -584,6 +652,9 @@ final class AquariumView extends View {
                 "MINNOWS. PUFFERS ARE FRIENDS.",
                 "USE CHECK FOR UPDATES TO",
                 "OPEN HOLOMARKET.",
+                "AFTER HATCHING, OPEN GAMES",
+                "IN THE MENU TO PLAY REEF RUN,",
+                "BUBBLE POPPER AND PEARL DIVE.",
                 "MENU: STATS, THEME, BACKUP,",
                 "HELP AND RESET."
         };
@@ -618,6 +689,27 @@ final class AquariumView extends View {
         int action = event.getAction();
         float x = event.getX();
         float y = event.getY();
+        if (activeGame != GAME_NONE) {
+            if (action == MotionEvent.ACTION_DOWN) {
+                downX = x;
+                downY = y;
+                pointerMode = MODE_GAME;
+                return true;
+            }
+            if (action == MotionEvent.ACTION_CANCEL) {
+                pointerMode = MODE_NONE;
+                return true;
+            }
+            if (action == MotionEvent.ACTION_UP) {
+                if (pointerMode == MODE_GAME
+                        && distance(x, y, downX, downY) <= touchSlop * 2f) {
+                    handleGameTap(x, y);
+                }
+                pointerMode = MODE_NONE;
+                return true;
+            }
+            return true;
+        }
         if (action == MotionEvent.ACTION_DOWN) {
             downX = x;
             downY = y;
@@ -734,6 +826,24 @@ final class AquariumView extends View {
             openOverlay(OVERLAY_STATS);
             return;
         }
+        if ("GAMES".equals(label)) {
+            if (game.hatched) {
+                openOverlay(OVERLAY_GAMES);
+            }
+            return;
+        }
+        if (label.startsWith("REEF RUN")) {
+            startGame(GAME_REEF);
+            return;
+        }
+        if (label.startsWith("BUBBLE POPPER")) {
+            startGame(GAME_BUBBLE);
+            return;
+        }
+        if (label.startsWith("PEARL DIVE")) {
+            startGame(GAME_PEARL);
+            return;
+        }
         if (label.startsWith("THEME:")) {
             game.state.themeIndex = LegacyRules.nextTheme(game.state.themeIndex);
             LegacyRules.normalize(game.state);
@@ -807,6 +917,471 @@ final class AquariumView extends View {
             invalidate();
             return;
         }
+    }
+
+    private void startGame(int which) {
+        if (widthPx <= 0f || heightPx <= 0f) {
+            return;
+        }
+        overlay = OVERLAY_NONE;
+        activeGame = which;
+        gameExitConfirm = false;
+        gameScoreRecorded = false;
+        if (which == GAME_REEF) {
+            reefRun = new LegacyReefRun(new Random());
+            gameSharkTextSize = 3.4f * scale;
+            float[] sharkSize = measureArt(sharkRight[0], gameSharkTextSize);
+            reefRun.setBounds(widthPx, heightPx, sharkSize[0], sharkSize[1]);
+        } else if (which == GAME_BUBBLE) {
+            bubblePopper = new LegacyBubblePopper(new Random());
+            bubblePopper.setBounds(widthPx, heightPx, scale);
+        } else if (which == GAME_PEARL) {
+            pearlDive = new LegacyPearlDive(new Random());
+        }
+        invalidate();
+    }
+
+    private void restartActiveGame() {
+        gameExitConfirm = false;
+        gameScoreRecorded = false;
+        if (activeGame == GAME_REEF && reefRun != null) {
+            reefRun.restart();
+        } else if (activeGame == GAME_BUBBLE && bubblePopper != null) {
+            bubblePopper.restart();
+        } else if (activeGame == GAME_PEARL && pearlDive != null) {
+            pearlDive.restart();
+        }
+        invalidate();
+    }
+
+    private void exitGame() {
+        activeGame = GAME_NONE;
+        gameExitConfirm = false;
+        gameScoreRecorded = false;
+        saveNow();
+        invalidate();
+    }
+
+    private void updateActiveGame(float dt) {
+        if (gameExitConfirm) {
+            gameExitConfirmTimer -= dt;
+            if (gameExitConfirmTimer <= 0f) {
+                gameExitConfirm = false;
+            }
+            return;
+        }
+        if (activeGame == GAME_REEF && reefRun != null) {
+            reefRun.update(dt);
+        } else if (activeGame == GAME_BUBBLE && bubblePopper != null) {
+            bubblePopper.update(dt);
+        } else if (activeGame == GAME_PEARL && pearlDive != null) {
+            pearlDive.update(dt);
+        }
+        syncGameBest();
+    }
+
+    private boolean isActiveGameDone() {
+        if (activeGame == GAME_REEF && reefRun != null) {
+            return reefRun.getPhase() == LegacyReefRun.PHASE_DEAD;
+        }
+        if (activeGame == GAME_BUBBLE && bubblePopper != null) {
+            return bubblePopper.getPhase() == LegacyBubblePopper.PHASE_DONE;
+        }
+        if (activeGame == GAME_PEARL && pearlDive != null) {
+            return pearlDive.getPhase() == LegacyPearlDive.PHASE_DONE;
+        }
+        return false;
+    }
+
+    private void syncGameBest() {
+        if (gameScoreRecorded || activeGame == GAME_NONE) {
+            return;
+        }
+        boolean done = false;
+        if (activeGame == GAME_REEF && reefRun != null) {
+            if (reefRun.getPhase() == LegacyReefRun.PHASE_DEAD) {
+                done = true;
+                if (reefRun.getScore() > game.state.reefBest) {
+                    game.state.reefBest = reefRun.getScore();
+                    saveNow();
+                }
+            }
+        } else if (activeGame == GAME_BUBBLE && bubblePopper != null) {
+            if (bubblePopper.getPhase() == LegacyBubblePopper.PHASE_DONE) {
+                done = true;
+                if (bubblePopper.getScore() > game.state.bubbleBest) {
+                    game.state.bubbleBest = bubblePopper.getScore();
+                    saveNow();
+                }
+            }
+        } else if (activeGame == GAME_PEARL && pearlDive != null) {
+            if (pearlDive.getPhase() == LegacyPearlDive.PHASE_DONE) {
+                done = true;
+                if (pearlDive.getPearls() > game.state.pearlBest) {
+                    game.state.pearlBest = pearlDive.getPearls();
+                    saveNow();
+                }
+            }
+        }
+        if (done) {
+            gameScoreRecorded = true;
+        }
+    }
+
+    private void handleGameTap(float x, float y) {
+        if (gameExitConfirm) {
+            if (gameExitRect.contains(x, y)) {
+                exitGame();
+            } else if (gameKeepRect.contains(x, y)) {
+                gameExitConfirm = false;
+                invalidate();
+            }
+            return;
+        }
+        if (gameCloseRect.contains(x, y)) {
+            gameExitConfirm = true;
+            gameExitConfirmTimer = 4f;
+            invalidate();
+            return;
+        }
+        if (isActiveGameDone()) {
+            if (gameRestartRect.contains(x, y)) {
+                restartActiveGame();
+            } else if (gameQuitRect.contains(x, y)) {
+                exitGame();
+            }
+            return;
+        }
+        if (activeGame == GAME_REEF && reefRun != null) {
+            reefRun.tap();
+        } else if (activeGame == GAME_BUBBLE && bubblePopper != null) {
+            if (bubblePopper.getPhase() == LegacyBubblePopper.PHASE_READY) {
+                bubblePopper.start();
+            } else {
+                bubblePopper.tap(x, y);
+            }
+        } else if (activeGame == GAME_PEARL && pearlDive != null) {
+            pearlDive.tap();
+        }
+        syncGameBest();
+        invalidate();
+    }
+
+    private float[] measureArt(String art, float textSize) {
+        String[] lines = art.split("\n", -1);
+        int maxLength = 0;
+        for (int i = 0; i < lines.length; i++) {
+            if (lines[i].length() > maxLength) {
+                maxLength = lines[i].length();
+            }
+        }
+        artPaint.setTextSize(textSize);
+        artPaint.setTextAlign(Paint.Align.LEFT);
+        float advance = artPaint.measureText("\u2800");
+        float height = lines.length * textSize * 0.94f;
+        return new float[] {maxLength * advance, height};
+    }
+
+    private void drawGame(Canvas canvas, Palette palette) {
+        canvas.drawColor(Color.BLACK);
+        drawGameBorder(canvas, palette);
+        if (activeGame == GAME_REEF) {
+            drawReefRun(canvas, palette);
+        } else if (activeGame == GAME_BUBBLE) {
+            drawBubblePopper(canvas, palette);
+        } else if (activeGame == GAME_PEARL) {
+            drawPearlDive(canvas, palette);
+        }
+        if (isActiveGameDone()) {
+            String title;
+            String[] lines;
+            if (activeGame == GAME_REEF && reefRun != null) {
+                title = "GAME OVER";
+                lines = new String[] {
+                        "SCORE " + reefRun.getScore(),
+                        "BEST " + Math.max(game.state.reefBest, reefRun.getScore())
+                };
+            } else if (activeGame == GAME_BUBBLE && bubblePopper != null) {
+                title = "TIME UP";
+                lines = new String[] {
+                        "SCORE " + bubblePopper.getScore(),
+                        "BEST " + Math.max(game.state.bubbleBest, bubblePopper.getScore())
+                };
+            } else {
+                title = "RUN OVER";
+                lines = new String[] {
+                        "PEARLS " + pearlDive.getPearls(),
+                        "PERFECTS " + pearlDive.getPerfects(),
+                        "BEST " + Math.max(game.state.pearlBest, pearlDive.getPearls())
+                };
+            }
+            drawGameOver(canvas, palette, title, lines);
+        }
+        drawGameClose(canvas, palette);
+        if (gameExitConfirm) {
+            drawExitConfirm(canvas, palette);
+        }
+    }
+
+    private void drawGameBorder(Canvas canvas, Palette palette) {
+        float inset = 10f * scale;
+        shapePaint.setStyle(Paint.Style.STROKE);
+        shapePaint.setStrokeWidth(1.2f * scale);
+        shapePaint.setColor(withAlpha(palette.shark, 0x99));
+        canvas.drawRect(inset, inset, widthPx - inset, heightPx - inset, shapePaint);
+    }
+
+    private void drawGameClose(Canvas canvas, Palette palette) {
+        String label = "[EXIT]";
+        uiPaint.setTextSize(uiTextSize);
+        uiPaint.setTextAlign(Paint.Align.LEFT);
+        float textWidth = uiPaint.measureText(label);
+        float x = widthPx - textWidth - 14f * scale;
+        float baseline = 12f * scale + uiTextSize;
+        uiPaint.setColor(palette.shark);
+        canvas.drawText(label, x, baseline, uiPaint);
+        gameCloseRect.set(x - 8f * scale, baseline - uiTextSize - 4f * scale,
+                widthPx - 4f * scale, baseline + 6f * scale);
+    }
+
+    private void drawReefRun(Canvas canvas, Palette palette) {
+        if (reefRun == null) {
+            return;
+        }
+        float obstacleWidth = reefRun.getObstacleWidth();
+        List<LegacyReefRun.Obstacle> obstacles = reefRun.getObstacles();
+        shapePaint.setStyle(Paint.Style.FILL);
+        for (int i = 0; i < obstacles.size(); i++) {
+            LegacyReefRun.Obstacle obstacle = obstacles.get(i);
+            float gapTop = obstacle.gapCenter - obstacle.gapHeight * 0.5f;
+            float gapBottom = obstacle.gapCenter + obstacle.gapHeight * 0.5f;
+            int alpha = obstacle.variant % 2 == 0 ? 0xD9 : 0xB8;
+            shapePaint.setColor(withAlpha(palette.plant, alpha));
+            if (gapTop > 0f) {
+                canvas.drawRect(obstacle.x, 0f, obstacle.x + obstacleWidth, gapTop, shapePaint);
+            }
+            if (gapBottom < heightPx) {
+                canvas.drawRect(obstacle.x, gapBottom, obstacle.x + obstacleWidth,
+                        heightPx, shapePaint);
+            }
+        }
+        int frame = ((int) (reefRun.getTime() * 5f)) % 2;
+        String sharkArt = frame == 0 ? sharkRight[0] : sharkRight[1];
+        drawArtCentered(canvas, sharkArt,
+                reefRun.getPlayerX() + reefRun.getPlayerW() * 0.5f,
+                reefRun.getPlayerY() + reefRun.getPlayerH() * 0.5f,
+                gameSharkTextSize, palette.shark);
+        drawCenteredText(canvas, "SCORE " + reefRun.getScore()
+                        + "  BEST " + Math.max(game.state.reefBest, reefRun.getScore()),
+                widthPx * 0.5f, 20f * scale + uiTextSize, uiTextSize,
+                withAlpha(palette.shark, 0xCC));
+        if (reefRun.getPhase() == LegacyReefRun.PHASE_READY) {
+            drawCenteredText(canvas, "REEF RUN", widthPx * 0.5f, heightPx * 0.38f,
+                    20f * scale, palette.shark);
+            drawCenteredText(canvas, "TAP TO SWIM", widthPx * 0.5f,
+                    heightPx * 0.38f + 22f * scale, 12f * scale,
+                    withAlpha(palette.shark, 0xB0));
+            drawCenteredText(canvas, "BEST " + game.state.reefBest, widthPx * 0.5f,
+                    heightPx * 0.38f + 40f * scale, 11f * scale,
+                    withAlpha(palette.shark, 0x80));
+        }
+    }
+
+    private void drawBubblePopper(Canvas canvas, Palette palette) {
+        if (bubblePopper == null) {
+            return;
+        }
+        List<LegacyBubblePopper.Bubble> bubbles = bubblePopper.getBubbles();
+        for (int i = 0; i < bubbles.size(); i++) {
+            LegacyBubblePopper.Bubble bubble = bubbles.get(i);
+            float stroke = Math.max(2f * scale, bubble.radius * 0.18f);
+            shapePaint.setStyle(Paint.Style.STROKE);
+            shapePaint.setStrokeWidth(stroke);
+            shapePaint.setColor(bubble.lure ? palette.food : palette.bubble);
+            canvas.drawCircle(bubble.x, bubble.y, Math.max(1f, bubble.radius - stroke * 0.5f),
+                    shapePaint);
+            if (bubble.lure) {
+                shapePaint.setStyle(Paint.Style.FILL);
+                shapePaint.setColor(palette.food);
+                canvas.drawCircle(bubble.x, bubble.y, bubble.radius * 0.14f, shapePaint);
+            }
+        }
+        int seconds = (int) Math.ceil(bubblePopper.getTimeLeft());
+        drawCenteredText(canvas, "TIME " + seconds + "  SCORE " + bubblePopper.getScore()
+                        + "  COMBO x" + bubblePopper.getCombo(),
+                widthPx * 0.5f, 20f * scale + uiTextSize, uiTextSize,
+                withAlpha(palette.shark, 0xCC));
+        if (bubblePopper.getPhase() == LegacyBubblePopper.PHASE_READY) {
+            drawCenteredText(canvas, "BUBBLE POPPER", widthPx * 0.5f, heightPx * 0.38f,
+                    20f * scale, palette.shark);
+            drawCenteredText(canvas, "TAP TO START", widthPx * 0.5f,
+                    heightPx * 0.38f + 22f * scale, 12f * scale,
+                    withAlpha(palette.shark, 0xB0));
+            drawCenteredText(canvas, "45 SECONDS  POP BUBBLES  AVOID THE LURE",
+                    widthPx * 0.5f, heightPx * 0.38f + 40f * scale, 10f * scale,
+                    withAlpha(palette.shark, 0x80));
+            drawCenteredText(canvas, "BEST " + game.state.bubbleBest, widthPx * 0.5f,
+                    heightPx * 0.38f + 56f * scale, 11f * scale,
+                    withAlpha(palette.shark, 0x80));
+        }
+    }
+
+    private void drawPearlDive(Canvas canvas, Palette palette) {
+        if (pearlDive == null) {
+            return;
+        }
+        float barLeft = widthPx * 0.10f;
+        float barRight = widthPx * 0.90f;
+        float barWidth = barRight - barLeft;
+        float barY = heightPx * 0.40f;
+
+        shapePaint.setStyle(Paint.Style.STROKE);
+        shapePaint.setStrokeWidth(3f * scale);
+        shapePaint.setColor(withAlpha(palette.shark, 0x59));
+        canvas.drawLine(barLeft, barY, barRight, barY, shapePaint);
+
+        float zoneLeft = barLeft
+                + (pearlDive.getZoneCenter() - pearlDive.getZoneWidth() * 0.5f) * barWidth;
+        float zoneRight = barLeft
+                + (pearlDive.getZoneCenter() + pearlDive.getZoneWidth() * 0.5f) * barWidth;
+        float zoneHeight = 52f * scale;
+        shapePaint.setStyle(Paint.Style.FILL);
+        shapePaint.setColor(withAlpha(palette.food, 0x2E));
+        canvas.drawRect(zoneLeft, barY - zoneHeight * 0.5f,
+                Math.max(zoneLeft + 1f, zoneRight), barY + zoneHeight * 0.5f, shapePaint);
+        shapePaint.setStyle(Paint.Style.STROKE);
+        shapePaint.setStrokeWidth(2f * scale);
+        shapePaint.setColor(withAlpha(palette.food, 0xCC));
+        canvas.drawRect(zoneLeft, barY - zoneHeight * 0.5f,
+                Math.max(zoneLeft + 1f, zoneRight), barY + zoneHeight * 0.5f, shapePaint);
+        shapePaint.setStyle(Paint.Style.FILL);
+        shapePaint.setColor(palette.food);
+        canvas.drawCircle(barLeft + pearlDive.getZoneCenter() * barWidth, barY,
+                4f * scale, shapePaint);
+
+        float markerX = barLeft + pearlDive.getMarker() * barWidth;
+        shapePaint.setStyle(Paint.Style.STROKE);
+        shapePaint.setStrokeWidth(2f * scale);
+        shapePaint.setColor(withAlpha(palette.shark, 0x59));
+        canvas.drawCircle(markerX, barY, 20f * scale, shapePaint);
+        shapePaint.setStyle(Paint.Style.FILL);
+        shapePaint.setColor(palette.shark);
+        canvas.drawCircle(markerX, barY, 11f * scale, shapePaint);
+
+        drawArtCentered(canvas, sharkLeft[0], widthPx * 0.5f, heightPx * 0.78f,
+                4f * scale, withAlpha(palette.shark, 0xCC));
+
+        StringBuilder hearts = new StringBuilder();
+        for (int i = 0; i < LegacyPearlDive.MAX_LIVES; i++) {
+            hearts.append(i < pearlDive.getLives() ? "\u2665" : "\u2661");
+        }
+        drawCenteredText(canvas, "PEARLS " + pearlDive.getPearls() + "  " + hearts
+                        + "  BEST " + Math.max(game.state.pearlBest, pearlDive.getPearls()),
+                widthPx * 0.5f, 20f * scale + uiTextSize, uiTextSize,
+                withAlpha(palette.shark, 0xD9));
+        String hint = pearlDive.getMessage().length() > 0 && pearlDive.getFlash() > 0f
+                ? pearlDive.getMessage()
+                : "TAP WHEN THE MARKER IS IN THE ZONE";
+        drawCenteredText(canvas, hint, widthPx * 0.5f, 44f * scale + uiTextSize,
+                11f * scale, withAlpha(palette.shark, 0xA6));
+        if (pearlDive.getPhase() == LegacyPearlDive.PHASE_READY) {
+            drawCenteredText(canvas, "PEARL DIVE", widthPx * 0.5f, heightPx * 0.58f,
+                    20f * scale, palette.shark);
+            drawCenteredText(canvas, "TAP TO START", widthPx * 0.5f,
+                    heightPx * 0.58f + 22f * scale, 12f * scale,
+                    withAlpha(palette.shark, 0xB0));
+            drawCenteredText(canvas, "3 LIVES  PERFECT CENTER = +2 PEARLS",
+                    widthPx * 0.5f, heightPx * 0.58f + 40f * scale, 10f * scale,
+                    withAlpha(palette.shark, 0x80));
+            drawCenteredText(canvas, "BEST " + game.state.pearlBest, widthPx * 0.5f,
+                    heightPx * 0.58f + 56f * scale, 11f * scale,
+                    withAlpha(palette.shark, 0x80));
+        }
+    }
+
+    private void drawGameOver(Canvas canvas, Palette palette, String title, String[] lines) {
+        canvas.drawARGB(170, 0, 0, 0);
+        float titleSize = 20f * scale;
+        float bodySize = uiTextSize;
+        float padding = 14f * scale;
+        float lineHeight = bodySize * 1.5f;
+        float panelWidth = Math.min(widthPx * 0.86f, 330f * scale);
+        float buttonHeight = 34f * scale;
+        float panelHeight = padding * 2f + titleSize * 1.5f + lines.length * lineHeight
+                + 12f * scale + buttonHeight;
+        float left = (widthPx - panelWidth) * 0.5f;
+        float top = Math.max(6f * scale, (heightPx - panelHeight) * 0.5f);
+        panelRect.set(left, top, left + panelWidth, top + panelHeight);
+
+        shapePaint.setStyle(Paint.Style.FILL);
+        shapePaint.setColor(Color.BLACK);
+        canvas.drawRect(panelRect, shapePaint);
+        shapePaint.setStyle(Paint.Style.STROKE);
+        shapePaint.setStrokeWidth(1.4f * scale);
+        shapePaint.setColor(withAlpha(palette.shark, 0xB0));
+        canvas.drawRect(panelRect, shapePaint);
+
+        uiPaint.setTextAlign(Paint.Align.CENTER);
+        uiPaint.setTextSize(titleSize);
+        uiPaint.setColor(palette.shark);
+        float baseline = top + padding + titleSize;
+        canvas.drawText(title, widthPx * 0.5f, baseline, uiPaint);
+
+        uiPaint.setTextSize(bodySize);
+        for (int i = 0; i < lines.length; i++) {
+            baseline += lineHeight;
+            uiPaint.setColor(withAlpha(palette.shark, 0xCC));
+            canvas.drawText(lines[i], widthPx * 0.5f, baseline, uiPaint);
+        }
+
+        float gap = 8f * scale;
+        float buttonWidth = (panelWidth - padding * 2f - gap) * 0.5f;
+        float buttonTop = top + panelHeight - padding - buttonHeight;
+        gameRestartRect.set(left + padding, buttonTop,
+                left + padding + buttonWidth, buttonTop + buttonHeight);
+        gameQuitRect.set(left + padding + buttonWidth + gap, buttonTop,
+                left + panelWidth - padding, buttonTop + buttonHeight);
+        drawGameButton(canvas, palette, gameRestartRect, "RESTART");
+        drawGameButton(canvas, palette, gameQuitRect, "QUIT");
+    }
+
+    private void drawExitConfirm(Canvas canvas, Palette palette) {
+        float barHeight = 48f * scale;
+        float left = 12f * scale;
+        float right = widthPx - 12f * scale;
+        float bottom = heightPx - 12f * scale;
+        float top = bottom - barHeight;
+        shapePaint.setStyle(Paint.Style.FILL);
+        shapePaint.setColor(Color.BLACK);
+        canvas.drawRect(left, top, right, bottom, shapePaint);
+        shapePaint.setStyle(Paint.Style.STROKE);
+        shapePaint.setStrokeWidth(1.4f * scale);
+        shapePaint.setColor(withAlpha(palette.shark, 0xB0));
+        canvas.drawRect(left, top, right, bottom, shapePaint);
+
+        float gap = 8f * scale;
+        float buttonWidth = (right - left - gap) * 0.5f;
+        gameExitRect.set(left, top, left + buttonWidth, bottom);
+        gameKeepRect.set(left + buttonWidth + gap, top, right, bottom);
+        drawGameButton(canvas, palette, gameExitRect, "EXIT");
+        drawGameButton(canvas, palette, gameKeepRect, "KEEP PLAYING");
+    }
+
+    private void drawGameButton(Canvas canvas, Palette palette, RectF rect, String label) {
+        shapePaint.setStyle(Paint.Style.STROKE);
+        shapePaint.setStrokeWidth(1.2f * scale);
+        shapePaint.setColor(withAlpha(palette.shark, 0xB0));
+        canvas.drawRect(rect, shapePaint);
+        drawCenteredText(canvas, label, rect.centerX(),
+                rect.centerY() + uiTextSize * 0.35f, uiTextSize, palette.food);
+    }
+
+    private void drawCenteredText(Canvas canvas, String text, float centerX, float baseline,
+                                  float textSize, int color) {
+        uiPaint.setTextSize(textSize);
+        uiPaint.setColor(color);
+        uiPaint.setTextAlign(Paint.Align.CENTER);
+        canvas.drawText(text, centerX, baseline, uiPaint);
     }
 
     private Palette palette() {

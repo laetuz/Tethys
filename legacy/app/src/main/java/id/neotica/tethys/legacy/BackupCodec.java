@@ -58,11 +58,25 @@ final class BackupCodec {
                     LegacyRules.clamp(joy, 0f, LegacyRules.NEED_MAX),
                     LegacyRules.clamp(energy, 0f, LegacyRules.NEED_MAX),
                     born,
-                    born > 0L ? nowMillis : 0L
+                    born > 0L ? nowMillis : 0L,
+                    parseBest(fields.get("rb")),
+                    parseBest(fields.get("bb")),
+                    parseBest(fields.get("pb"))
             );
             return state;
         } catch (NumberFormatException ignored) {
             return null;
+        }
+    }
+
+    private static int parseBest(String value) {
+        if (value == null) {
+            return 0;
+        }
+        try {
+            return Math.max(0, Integer.parseInt(value));
+        } catch (NumberFormatException ignored) {
+            return 0;
         }
     }
 
@@ -78,11 +92,11 @@ final class BackupCodec {
         out.append(";en=").append(Float.toString(safe.energy));
         out.append(";b=").append(Math.max(0L, safe.bornAtMillis));
         out.append(";ls=0");
-        out.append(";rb=0");
-        out.append(";bb=0");
+        out.append(";rb=").append(safe.reefBest);
+        out.append(";bb=").append(safe.bubbleBest);
         out.append(";sb=0");
         out.append(";db=0");
-        out.append(";pb=0");
+        out.append(";pb=").append(safe.pearlBest);
         out.append(";c=0");
         out.append(";ow=");
         out.append(";eq=");

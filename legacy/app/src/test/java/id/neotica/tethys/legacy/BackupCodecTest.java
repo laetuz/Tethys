@@ -42,6 +42,32 @@ public class BackupCodecTest {
         assertEquals(60f, decoded.energy, 0.001f);
         assertEquals(1000L, decoded.bornAtMillis);
         assertEquals(9000L, decoded.savedAtMillis);
+        assertEquals(7, decoded.reefBest);
+        assertEquals(5, decoded.bubbleBest);
+        assertEquals(12, decoded.pearlBest);
+    }
+
+    @Test
+    public void roundTripPreservesGameBests() {
+        LegacyState state = new LegacyState(4, LegacyRules.THEME_CYAN,
+                60f, 70f, 80f, 1700000000000L, 0L, 21, 34, 8);
+        String code = BackupCodec.encode(state);
+        assertTrue(code.contains(";rb=21;bb=34;sb=0;db=0;pb=8;"));
+        LegacyState decoded = BackupCodec.decode(code, 2000000000000L);
+        assertNotNull(decoded);
+        assertEquals(21, decoded.reefBest);
+        assertEquals(34, decoded.bubbleBest);
+        assertEquals(8, decoded.pearlBest);
+    }
+
+    @Test
+    public void clampsInvalidBestFields() {
+        LegacyState decoded = BackupCodec.decode(
+                "tethys1;f=5;t=0;hu=50;jo=50;en=80;b=0;rb=-3;bb=nope;pb=9", 1L);
+        assertNotNull(decoded);
+        assertEquals(0, decoded.reefBest);
+        assertEquals(0, decoded.bubbleBest);
+        assertEquals(9, decoded.pearlBest);
     }
 
     @Test

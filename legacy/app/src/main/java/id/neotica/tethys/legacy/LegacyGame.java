@@ -109,6 +109,9 @@ final class LegacyGame {
         state.energy = 80f;
         state.bornAtMillis = 0L;
         state.savedAtMillis = 0L;
+        state.reefBest = 0;
+        state.bubbleBest = 0;
+        state.pearlBest = 0;
         hatched = false;
         entitiesReady = false;
         dragging = false;
@@ -128,6 +131,9 @@ final class LegacyGame {
         state.energy = imported.energy;
         state.bornAtMillis = imported.bornAtMillis;
         state.savedAtMillis = imported.bornAtMillis > 0L ? nowMillis : 0L;
+        state.reefBest = imported.reefBest;
+        state.bubbleBest = imported.bubbleBest;
+        state.pearlBest = imported.pearlBest;
         LegacyRules.normalize(state);
         hatched = state.bornAtMillis > 0L;
         entitiesReady = false;

@@ -59,6 +59,15 @@ final class LegacyRules {
         if (state.savedAtMillis < 0L) {
             state.savedAtMillis = 0L;
         }
+        if (state.reefBest < 0) {
+            state.reefBest = 0;
+        }
+        if (state.bubbleBest < 0) {
+            state.bubbleBest = 0;
+        }
+        if (state.pearlBest < 0) {
+            state.pearlBest = 0;
+        }
     }
 
     static void applyOfflineDecay(LegacyState state, long nowMillis) {
