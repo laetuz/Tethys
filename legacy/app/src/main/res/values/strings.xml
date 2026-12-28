@@ -2,4 +2,7 @@
 <resources>
     <string name="app_name">Tethys Legacy</string>
     <string name="holomarket_missing">HoloMarket is not installed. Install HoloMarket to check for updates.</string>
+    <string name="wallpaper_label">Tethys Legacy Wallpaper</string>
+    <string name="wallpaper_description">Animated Tethys Legacy aquarium with your shark and theme.</string>
+    <string name="live_wallpaper_unavailable">No live wallpaper picker is available on this device.</string>
 </resources>
